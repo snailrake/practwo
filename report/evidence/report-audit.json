@@ -129,6 +129,10 @@
       "passed": true
     },
     {
+      "name": "All 19 cubic argument lists match the integrated model",
+      "passed": true
+    },
+    {
       "name": "Report configuration matches the current numerical evidence",
       "passed": true
     },
@@ -169,12 +173,12 @@
   "passed": true,
   "files": {
     "Практическая_работа_2_Химический_выброс.docx": {
-      "bytes": 1528784,
-      "sha256": "98797d36bc1cb21b61c1bd567ddec94b72f3bb9c9738c90cc6b8e16f7f7a26a8"
+      "bytes": 1535280,
+      "sha256": "795726d1b68823c63cbc7a623a09e15563bcbf1b2ae277de1a2c743de62e569e"
     },
     "Практическая_работа_2_Химический_выброс.pdf": {
-      "bytes": 1785686,
-      "sha256": "7c9a234b4dcb2325de397467958859705c8d89e13cf469d96247d69a0f63f2ef"
+      "bytes": 1797805,
+      "sha256": "d02e10bd1455f34fcd3ae0449e162676c683993856472617f5fc4a8ddb9686de"
     }
   },
   "visual_review": "Each final rendered page separately reviewed; no clipping or detached captions accepted."

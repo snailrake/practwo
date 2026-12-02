@@ -36,7 +36,6 @@ const importConfig = async config => {
 };
 try {
   await page.goto(url);
-  await page.getByRole('button',{name:'Перейти к расчёту',exact:true}).click();
   await ready();
   const first = page.getByRole('group', { name: 'Первая часть X1', exact: true });
   const firstCubic = first.getByLabel('Коэффициент a', { exact: true });
@@ -61,10 +60,10 @@ try {
   const [plusText, minusText] = [positive, negative].map(text => text.split('\\nobreak ').at(-1));
   check('The X4 substitution uses both cubics and their actual inputs',
     positive.includes('\\left(' + display(rounded.y[0][0]) + '\\right)') && plusText === display(rounded.plus[0][3]) &&
-    negative.includes('\\left(' + display(rounded.factors[0][3]) + '\\right)') &&
+    [0, 2, 3].every(i => negative.includes('\\left(' + display(rounded.factors[0][i]) + '\\right)')) &&
     minusText === display(rounded.minus[0][3]) &&
     await example.locator('.calculation-values a[href="#definition-F4"]').count() === 1 &&
-    await x4.locator('.fixed-arguments a[href="#definition-F3"]').count() === 1);
+    await x4.locator('.power-sum-term a[href="#definition-F3"]').count() === 3);
   check('The worked slope subtracts the negative part and uses the actual divisor',
     (await slope.textContent()).includes('\\frac{' + plusText + '-\\left(' + minusText + '\\right)}{' + display(rounded.config.scales[3]) + '}') &&
     (await slope.textContent()).endsWith(display(rounded.derivatives[0][3])));
@@ -84,15 +83,20 @@ try {
   await tab('Зависимости');
   await selectPart('minus');
   const detailedArgument = page.getByLabel('По горизонтали', { exact: true });
-  await page.waitForFunction(() => document.querySelector('[aria-label="По горизонтали"]')?.value === 'F4');
+  await page.waitForFunction(() => document.querySelector('[aria-label="По горизонтали"]')?.value === 'F1');
+  await coefficient('a').waitFor();
+  await detailedArgument.selectOption('F4');
+  check('Changing the function slice leaves the integrated model intact',
+    (await exportResult()).fingerprint === recalculated.fingerprint);
   const nextA = await coefficient('a').inputValue();
-  const editedA = Number((Number(nextA) + .02).toFixed(2));
+  const editedA = Number((Number(nextA) + .01).toFixed(2));
   await coefficient('a').fill(String(editedA));
   const detailed = await exportResult();
   const editedCubic = detailed.equation_fields.minus[3];
-  check('Editing the F4 cubic changes the integrated result at the same fixed inputs',
-    await detailedArgument.locator('option').count() === 1 && editedCubic.argument === 'F4' && editedCubic.coefficients[0] === editedA &&
-    JSON.stringify(editedCubic.fixed_arguments) === JSON.stringify(recalculated.equation_fields.minus[3].fixed_arguments) &&
+  check('Editing the three-factor cubic retains every argument and changes the integrated result',
+    await detailedArgument.locator('option').count() === 3 && editedCubic.power_sum_arguments.join(' ') === 'F1 F3 F4' &&
+    editedCubic.coefficients[0] === editedA &&
+    Math.abs(detailed.minus[0][3]-recalculated.minus[0][3]-.01*[0,2,3].reduce((sum,i)=>sum+rounded.factors[0][i]**3,0)) < 1e-12 &&
     detailed.y.at(-1)[3] !== recalculated.y.at(-1)[3]);
   await page.getByLabel('Модельный пример', { exact: true }).selectOption({ label: 'Кубические зависимости' });
   await ready(); await tab('Зависимости'); await settled();

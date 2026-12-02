@@ -56,14 +56,34 @@ CUBIC_ARGUMENTS = {
     'minus': [('X9', 1), ('X9', 1), None, ('F4', 1), None, ('F7', -1), None,
               ('X9', 1), None, None, ('F5', -1)],
 }
-def polynomial(argument, a, b, c, d):
+def rounded_coefficients(coefficients):
     hundredth = Decimal('0.01')
     # Remove floating-point noise around half-cent ties before rounding.
-    a, b, c, d = (
+    return [
         Decimal(f'{value:.10g}').quantize(hundredth, rounding=ROUND_HALF_UP)
-        for value in (a, b, c, d)
-    )
+        for value in coefficients
+    ]
+
+
+def polynomial(argument, a, b, c, d):
+    a, b, c, d = rounded_coefficients((a, b, c, d))
     return f'({a})*{argument}**3+({b})*{argument}**2+({c})*{argument}+({d})'
+
+
+def power_sum_source(arguments, coefficients):
+    """One set of four coefficients shared by the listed arguments."""
+    a, b, c, d = rounded_coefficients(coefficients)
+    terms = []
+    for power, coefficient in ((3, a), (2, b), (1, c)):
+        if coefficient:
+            basis = '+'.join(f'{name}**{power}' if power > 1 else name for name in arguments)
+            terms.append(f'({coefficient})*({basis})')
+    if not terms:
+        # Keep the editable argument list even when the user sets a, b and c to zero.
+        terms.append(f'0*({"+".join(arguments)})')
+    if d:
+        terms.append(f'({d})')
+    return '+'.join(terms)
 
 
 class UnitArgument(ast.NodeTransformer):
@@ -182,46 +202,40 @@ def system4_cubic():
     config = deepcopy(BASE)
     config.update(
         name='Система (4) · кубический пример',
-        single_input_cubics=True,
+        power_sum_cubics=True,
         initial=[.25, .55, .90, .80, .03, .65, .12, .08, .65, .15, .45, .15, .15],
         scales=SYSTEM4_RADAR_LIMITS.copy(),
         radar_limits=SYSTEM4_RADAR_LIMITS.copy(),
     )
-    # Each row specifies one varied argument and its four classroom coefficients.
+    # Four coefficients per part, fitted to the previous classroom trajectories.
+    # Arguments come from the corresponding part of figure (4), in its order.
     cubics = {
         'plus': [
-            ('F1', 2.92, -7.92, 8.97, -2.36),
-            ('X3', -.19, 5.90, -2.11, -1.39),
-            ('X1', -6.09, 13.08, -9.83, 1.57),
-            ('X1', 19.09, -40.12, 29.81, -6.57),
-            ('X1', -1.87, 3.75, -2.48, .54),
-            ('F5', -78.69, 163.49, -113.09, 25.58),
-            ('X13', -13.62, 15.82, -3.16, .23),
-            ('X11', 21.10, -18.68, 1.41, 1.18),
-            ('X3', 7.15, -9.80, 6.18, -2.25),
-            ('X3', 16.68, -22.46, 11.29, -2.30),
-            ('X3', -.22, .27, .41, -.48),
-            ('X11', -256.81, 179.04, -30.40, 1.03),
-            ('X3', .04, -.03, -.20, .28),
+            (2.92, -7.92, 8.97, -2.36), (2.75, -1.11, -5.73, 12.31),
+            (-1.39, 3.62, -3.31, 3.19), (19.09, -40.12, 29.81, -6.57),
+            (-.79, 1.71, -1.21, .56), (-3.16, 8.10, -6.93, 3.46),
+            (5.73, -9.91, 2.24, 1), (7.60, -10.61, 1.94, 1.52),
+            (7.15, -9.80, 6.18, -2.25), (38.54, -60.35, 31.04, -10.68),
+            (.04, -3.21, 18, -19.62), (33.29, -70.59, 56.09, -41.47),
+            (-.44, .77, -.17, -.06),
         ],
         'minus': [
-            ('X10', .03, -.01, .01, -.01),
-            ('X10', -.96, 1.14, -.53, .07),
-            None,
-            ('F4', -.36, 1.11, -1.12, .37),
-            None,
-            ('X4', .85, -1.71, 1.37, -.35),
-            None,
-            None,
-            ('X10', .01, .02, -.01, 0),
-            None,
-            None,
-            ('F5', .01, 0, .01, -.01),
-            None,
+            (-.03, .05, -.01, -.02), (-.34, .09, 0, 0), None,
+            (.01, -.02, .01, 0), None, (-.22, .61, -.48, .48),
+            None, None, (.01, .03, -.02, 0), None, None, (.01, 0, .01, -.01), None,
         ],
     }
-    for kind, rows in cubics.items():
-        config[kind] = [polynomial(*row) if row is not None else '0' for row in rows]
+    for column, (kind, rows) in enumerate(cubics.items()):
+        expressions = []
+        for pair, coefficients in zip(SYSTEM4_ARGUMENTS, rows, strict=True):
+            arguments = pair[column].split()
+            if not arguments:
+                expressions.append('0')
+            elif len(arguments) == 1:
+                expressions.append(polynomial(arguments[0], *coefficients))
+            else:
+                expressions.append(power_sum_source(arguments, coefficients))
+        config[kind] = expressions
     config['factors'] = [
         polynomial('t', *values) for values in [
             (.60, .05, .05, .40), (.50, .10, .15, .30),

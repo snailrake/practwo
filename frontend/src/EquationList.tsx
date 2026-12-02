@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { CalculationDetails } from './CalculationDetails';
 import { Chart, fmt, lineOption } from './Charts';
-import { FixedArguments, InlineExpression, PolynomialFields, numeric, replaceLiterals, validNumber, variableTex } from './InlineFormula';
+import { FixedArguments, InlineExpression, PolynomialFields, argumentListTex, numeric, replaceLiterals, validNumber, variableTex } from './InlineFormula';
 import { MathFormula, SourceEquation } from './Math';
-import { coefficientText, polynomialSource } from './polynomial';
+import { coefficientText, polynomialSource, powerSumSource } from './polynomial';
 import type { Config, EquationFields, Result, ResultStatus } from './types';
 
 type Kind = keyof Result['equation_fields'];
@@ -54,17 +54,21 @@ export function EquationList(props: Props) {
     const firstTerm = fields.coefficients?.findIndex(value => value !== 0) ?? -1;
     const degree = external || sourceEquations && fields.argument ? 3 : firstTerm < 0 ? 0 : 3 - firstTerm;
     const argument = external ? 't' : fields.argument;
+    const powerSumArguments = fields.power_sum_arguments;
     const label = external ? 'F' + (index + 1) : (kind === 'plus' ? 'Первая часть X' : 'Вычитаемая часть X') + (index + 1);
     const signature = sourceEquations && fields.coefficients && argument && !fields.multiplier
-      ? '(' + variableTex(argument, true) + ')' : '';
+      ? argumentListTex(powerSumArguments ?? [argument]) : '';
     const prefix = external ? 'F_{' + (index + 1) + '}(t)=' : 'f_{' + (index + 1) + '}^{' + (kind === 'plus' ? '+' : '-') + '}' + signature + '=';
 
     function edit(slot: number, text: string) {
       const next = values.map((value, i) => i === slot ? text : value);
-      const expression = !next.every(validNumber) ? source : fields.editable
-        ? replaceLiterals(fields.source, fields.editable, next)
-        : polynomialSource(next.map(numeric), fields.projection ? '(' + fields.projection.source + ')' : argument,
+      let expression = source;
+      if (next.every(validNumber)) {
+        if (fields.editable) expression = replaceLiterals(fields.source, fields.editable, next);
+        else if (powerSumArguments) expression = powerSumSource(next.map(numeric), powerSumArguments);
+        else expression = polynomialSource(next.map(numeric), fields.projection ? '(' + fields.projection.source + ')' : argument,
           fields.multiplier?.source, !!fields.projection || !!sourceEquations && !external);
+      }
       setDrafts(previous => ({ ...previous, [key]: { source: expression, fields, values: next } }));
       if (expression !== source) onChange(kind, index, expression);
     }
@@ -75,7 +79,7 @@ export function EquationList(props: Props) {
       {fields.coefficients ? <span className="polynomial-terms">
         {fields.multiplier && <><MathFormula linkVariables source={prefix} /><span>(</span></>}
         <PolynomialFields round={roundCoefficients} stateTime values={values} argument={argument} degree={degree}
-          prefix={fields.multiplier ? undefined : prefix} onChange={edit} />
+          powerSumArguments={powerSumArguments} prefix={fields.multiplier ? undefined : prefix} onChange={edit} />
         {fields.multiplier && <><span>)</span><MathFormula linkVariables source={'\\displaystyle \\cdot ' + fields.multiplier.tex} /></>}
       </span> : fields.editable ? <>
         <MathFormula linkVariables source={prefix} />
@@ -127,9 +131,10 @@ export function EquationList(props: Props) {
     <p className="section-note">Нажмите на X или F в формуле, чтобы перейти к его уравнению.</p>
     {sourceEquations ? <details className="plain-details system4-source">
       <summary>Источник формул и обозначения</summary>
-      <p>Аргументы и индексы взяты с рисунка (4) задания. {props.system4Cubic
-        ? 'В частном примере каждая часть задана одним кубиком. Остальные аргументы зафиксированы при t = 0 для этой части. Коэффициенты задают зависимость в этих условиях.'
-        : 'Для сравнения доступны выражения из таблицы 2 статьи Цвиркуна и соавторов.'}</p>
+      <p>Аргументы и индексы взяты с рисунка (4) задания. {config.power_sum_cubics
+        ? 'В кубическом примере каждый аргумент входит в суммы первой, второй и третьей степеней. У каждой степени один коэффициент на всю сумму.'
+        : config.single_input_cubics ? 'В этом сценарии каждая часть задана кубиком по одному аргументу. Остальные аргументы зафиксированы при t = 0.'
+          : 'Для сравнения доступны выражения из таблицы 2 статьи Цвиркуна и соавторов.'}</p>
       <p>В строке X₃ делитель X₃₁ᵐᵃˣ прочитан как X₃ᵐᵃˣ.{!props.system4Cubic && ' В строке f₁₃⁺ использован коэффициент k₁₃⁺ = 0,025, указанный в таблице для этой функции.'}</p>
       <p>Начальные значения, делители и профили F(t) заданы для учебного расчёта.</p>
       <a href="https://hi-tech.asu-edu.ru/files/1%2845%29/137-154.pdf#page=8" target="_blank" rel="noreferrer">Статья, таблица 2 ↗</a>

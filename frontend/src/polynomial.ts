@@ -39,3 +39,15 @@ export function polynomialValue(coefficients: number[], x: number): number | nul
   }
   return result;
 }
+
+export function powerSumSource(coefficients: number[], args: string[]) {
+  const terms = coefficients.slice(0, 3).flatMap((value, i) => {
+    if (value === 0) return [];
+    const power = 3 - i;
+    const basis = args.map(name => power === 1 ? name : name + '**' + power).join('+');
+    return [`(${value})*(${basis})`];
+  });
+  if (!terms.length) terms.push('0*(' + args.join('+') + ')');
+  if (coefficients[3] !== 0) terms.push('(' + coefficients[3] + ')');
+  return terms.join('+');
+}

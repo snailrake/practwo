@@ -7,11 +7,13 @@ export type EquationFields = {
   multiplier: { source: string; tex: string } | null;
   projection?: PolynomialProjection | null;
   fixed_arguments?: Record<string, number>;
+  power_sum_arguments?: string[];
 };
 export type Config = {
   name: string; initial: number[]; scales: number[]; radar_limits?: number[]; factors: string[];
   plus: string[]; minus: string[]; method: 'DOP853' | 'RK45' | 'Radau';
   single_input_cubics?: true;
+  power_sum_cubics?: true;
   rtol: number; atol: number; samples: number; t_end: number;
 };
 export type Result = {

@@ -32,16 +32,16 @@ function download(name: string, value: string, type = 'application/json') {
 function SiteHeader({ onBack }: { onBack?: () => void }) {
   return <header className="header">
     <div><h1>Моделирование химического выброса</h1>
-      <p className="subtitle">Практическая работа № 2 · {onBack ? 'Частный случай' : 'Системная динамика'}</p></div>
+      <p className="subtitle">Практическая работа № 2 · Системная динамика</p></div>
     <div className="header-links">
-      {onBack && <button type="button" className="back-to-system" onClick={onBack}>← Система (4)</button>}
+      {onBack && <button type="button" className="back-to-system" onClick={onBack}>Система (4)</button>}
       <a href={reportURL('docx')}>Отчёт DOCX ↓</a><a href={reportURL('pdf')}>PDF ↓</a>
     </div>
   </header>;
 }
 
 export function App() {
-  const [showCalculation, setShowCalculation] = useState(false);
+  const [showCalculation, setShowCalculation] = useState(true);
   const [presetData, setPresetData] = useState<PresetData | null>(null);
   const [config, setConfig] = useState<Config | null>(null);
   const [scenarioDefaults, setScenarioDefaults] = useState<Config | null>(null);
@@ -71,7 +71,7 @@ export function App() {
   const isSystem4 = config?.initial.length === 13;
   const result = solved?.y[0].length === config?.initial.length ? solved : null;
   const presets = presetData ? [...presetData.presets, presetData.startup, presetData.system4, presetData.system4_cubic] : [];
-  const system4Cubic = config?.single_input_cubics === true;
+  const system4Cubic = config?.power_sum_cubics === true || config?.single_input_cubics === true;
   const dirty = !!result && configKey(config) !== configKey(result.config);
   const comparison = reference && result && reference.y[0].length === result.y[0].length &&
     reference.config.t_end === result.config.t_end ? reference : null;
@@ -373,7 +373,7 @@ export function App() {
             <details className="plain-details all-equations"><summary>Все уравнения</summary><section><h2>Система уравнений</h2><MathFormula block source={isSystem4 ? '\\frac{dX_i(t)}{dt}=\\frac{f_i^+-f_i^-}{X_i^{\\max}},\\qquad X_i(0)=X_i^0' : '\\frac{dX_i}{d\\tau}=\\frac{f_i^+-f_i^-}{S_i},\\qquad X_i(0)=X_i^0'} /><p className="section-note">{dirty || draftPending ? 'Математическая запись показывает предыдущий расчёт.' : 'Формулы ниже соответствуют выполненному расчёту.'} Изменения в полях автоматически запускают новый расчёт.</p>
               <details className="plain-details"><summary>Синтаксис формул и исходные допущения</summary>
                 <p>В выражениях доступны X1…X{names.length}, F1…F{factorNames.length}, t и константы pi, e. Операции + − * / ** и функции sqrt, exp, log, sin, cos, tanh, abs, min, max. Для внешних факторов допустимы только время и константы.</p>
-                <p>{system4Cubic ? 'В частном примере каждая часть задана одним кубиком. Остальные аргументы этой части фиксированы при t = 0.' : isSystem4 ? 'Списки аргументов в каждой части соответствуют рисунку (4).' : 'Здесь используются формулы учебной таблицы 1 и её нумерация.'} Начальные значения и делители заданы для вычислительного эксперимента.</p>
+                <p>{config.power_sum_cubics ? 'В каждой части аргументы из рисунка (4) входят в кубическую формулу с четырьмя коэффициентами.' : config.single_input_cubics ? 'В этом сценарии каждая часть задана кубиком по одному аргументу. Остальные аргументы фиксированы при t = 0.' : isSystem4 ? 'Списки аргументов в каждой части соответствуют рисунку (4).' : 'Здесь используются формулы учебной таблицы 1 и её нумерация.'} Начальные значения и делители заданы для вычислительного эксперимента.</p>
                 <p>Вычитаемая часть берётся со знаком коэффициента из источника. Вычитание отрицательного значения увеличивает производную.</p>
               </details>
               <div className="equation-list">{names.map((n, i) => <div className="equation" key={n}><h3>{symbol('X', i)} {n} <span><MathFormula linkVariables source={divisorTex(i, isSystem4)} /> = {fmt(result.config.scales[i], 6)}</span></h3><MathFormula block linkVariables source={result.source_equations?.[i].tex ?? result.equations_tex[i]} />

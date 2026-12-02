@@ -1,8 +1,12 @@
 {
-  "url": "http://127.0.0.1:8044/",
+  "url": "http://127.0.0.1:8052/",
   "checks": [
     {
-      "name": "The first view shows 13 general equations through a compact calculation button",
+      "name": "The combined chart and all 13 source equations open without a separate step",
+      "passed": true
+    },
+    {
+      "name": "The system reference shows 13 general equations and a compact return button",
       "passed": true
     },
     {
@@ -22,11 +26,23 @@
       "passed": true
     },
     {
-      "name": "The X1 minus part shows one cubic in X10 and the three fixed inputs",
+      "name": "Clicking the X4 curve isolates exactly that series",
+      "passed": true
+    },
+    {
+      "name": "Clicking the same curve position restores every series",
+      "passed": true
+    },
+    {
+      "name": "The X1 minus part shows one set of coefficients and all four arguments in every power",
       "passed": true
     },
     {
       "name": "All 19 parts in figure (4) have four visible coefficient fields in order",
+      "passed": true
+    },
+    {
+      "name": "The long X2 cubic follows the figure argument order",
       "passed": true
     },
     {
@@ -94,6 +110,10 @@
       "passed": true
     },
     {
+      "name": "The full cubic expressions fit a phone without lateral scrolling",
+      "passed": true
+    },
+    {
       "name": "Mobile opens a readable chart on demand",
       "passed": true
     },
@@ -103,6 +123,10 @@
     },
     {
       "name": "No page overflow at 390",
+      "passed": true
+    },
+    {
+      "name": "The longest equation and its cubic fields wrap at 320 pixels",
       "passed": true
     },
     {
@@ -179,6 +203,14 @@
     },
     {
       "name": "The new default passes all five numerical checks",
+      "passed": true
+    },
+    {
+      "name": "The assignment table is still a separate computed scenario",
+      "passed": true
+    },
+    {
+      "name": "The original article scenario restores the original product",
       "passed": true
     },
     {

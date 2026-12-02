@@ -80,20 +80,25 @@ def check_report():
     check('All 44 experiment endpoints match the solver', all(final.cell(row+1, j+1).text == fmt(data[j]['y'][-1][i]) for row,i in enumerate(indices) for j in range(4)))
     check('All result numbers are finite', all(abs(v) < float('inf') for r in data for row in r['y'] for v in row))
     audit = json.loads((REPORT/'evidence/template-audit.json').read_text('utf8'))
-    equation_table=next(t for t in d.tables if len(t.rows)==13 and len(t.columns)==3)
-    for i,(plus,minus) in enumerate(manifest['arguments']):
+    def math_symbols(cell):
         pairs=[]
-        for node in equation_table.cell(i,1)._tc.iter(qn('m:sSub')):
+        for node in cell._tc.iter(qn('m:sSub')):
             base=''.join(n.text or '' for n in node.find(qn('m:e')).iter(qn('m:t')))
             index=''.join(n.text or '' for n in node.find(qn('m:sub')).iter(qn('m:t')))
             pairs.append(base+index)
+        return pairs
+
+    equation_table=next(t for t in d.tables if len(t.rows)==13 and len(t.columns)==3)
+    for i,(plus,minus) in enumerate(manifest['arguments']):
         expected=['X'+str(i+1)]*2+['f'+str(i+1)]+plus.split()
         if minus:expected+=['f'+str(i+1)]+minus.split()
-        check('Exact figure argument list for X'+str(i+1),pairs==expected)
-    functions=next(t for t in d.tables if t.cell(0,0).text=='Часть' and len(t.columns)==6 and t.cell(0,1).text=='Вход')
+        check('Exact figure argument list for X'+str(i+1),math_symbols(equation_table.cell(i,1))==expected)
+    functions=next(t for t in d.tables if t.cell(0,0).text=='Часть' and len(t.columns)==6 and t.cell(0,1).text=='Аргументы')
     check('All 19 cubic coefficient rows match the integrated model',len(functions.rows)==20 and len(manifest['functions'])==19 and all(
         functions.cell(row+1,k+2).text==f'{v:.2f}'.replace('.',',')
         for row,record in enumerate(manifest['functions']) for k,v in enumerate(record['coefficients'])))
+    check('All 19 cubic argument lists match the integrated model', all(
+        math_symbols(functions.cell(row+1,1)) == record['arguments'] for row,record in enumerate(manifest['functions'])))
     check('Report configuration matches the current numerical evidence',manifest['fingerprint']==data[0]['fingerprint'])
     check('A4 and source margins retained', abs(d.sections[0].page_width.cm - 21) < .01 and all(abs(a-b) < .01 for a,b in zip([d.sections[0].top_margin.cm,d.sections[0].right_margin.cm,d.sections[0].bottom_margin.cm,d.sections[0].left_margin.cm],[2,1.5,2,3])))
     pages = [p.extract_text() for p in reader.pages]

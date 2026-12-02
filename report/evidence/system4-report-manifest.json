@@ -2,9 +2,9 @@
   "source": "original.docx",
   "source_sha256": "14b4833922d7b996da2ecd4747dc5f73c20313862f8fa9b269d66ee2b190b742",
   "model": "system4_cubic",
-  "fingerprint": "f11a0e6e7be4417c332509270fa0ca194bbf0f0d55e8b23982bb1777787e30c2",
-  "tests": 91,
-  "review_checks": 46,
+  "fingerprint": "71bb35876f810ceb7c9fb22ce5211d32d0edf901d5443ed520422372a5d9e006",
+  "tests": 92,
+  "review_checks": 54,
   "native_math": 66,
   "figures": [
     [
@@ -12,12 +12,12 @@
       "Два способа запуска общего вычислительного ядра"
     ],
     [
-      "evidence/review/general.png",
-      "Стартовый экран системы (4) с переходом к расчёту"
+      "evidence/review/overview.png",
+      "Общий график 11 характеристик на стартовом экране"
     ],
     [
       "evidence/review/factors.png",
-      "Последовательный редактор восьми факторов: видимая часть списка"
+      "Формулы и графики внешних факторов"
     ],
     [
       "evidence/review/calculation.png",
@@ -64,7 +64,9 @@
     {
       "i": 1,
       "sign": "+",
-      "argument": "F1",
+      "arguments": [
+        "F1"
+      ],
       "coefficients": [
         2.92,
         -7.92,
@@ -75,51 +77,72 @@
     {
       "i": 1,
       "sign": "−",
-      "argument": "X10",
+      "arguments": [
+        "X10",
+        "X11",
+        "F3",
+        "F4"
+      ],
       "coefficients": [
-        0.03,
+        -0.03,
+        0.05,
         -0.01,
-        0.01,
-        -0.01
+        -0.02
       ]
     },
     {
       "i": 2,
       "sign": "+",
-      "argument": "X3",
+      "arguments": [
+        "X3",
+        "X7",
+        "X8",
+        "X9",
+        "F1"
+      ],
       "coefficients": [
-        -0.19,
-        5.9,
-        -2.11,
-        -1.39
+        2.75,
+        -1.11,
+        -5.73,
+        12.31
       ]
     },
     {
       "i": 2,
       "sign": "−",
-      "argument": "X10",
+      "arguments": [
+        "X10",
+        "X11"
+      ],
       "coefficients": [
-        -0.96,
-        1.14,
-        -0.53,
-        0.07
+        -0.34,
+        0.09,
+        0.0,
+        0.0
       ]
     },
     {
       "i": 3,
       "sign": "+",
-      "argument": "X1",
+      "arguments": [
+        "X1",
+        "F1",
+        "F3",
+        "F4"
+      ],
       "coefficients": [
-        -6.09,
-        13.08,
-        -9.83,
-        1.57
+        -1.39,
+        3.62,
+        -3.31,
+        3.19
       ]
     },
     {
       "i": 4,
       "sign": "+",
-      "argument": "X1",
+      "arguments": [
+        "X1"
+      ],
       "coefficients": [
         19.09,
         -40.12,
@@ -130,73 +153,99 @@
     {
       "i": 4,
       "sign": "−",
-      "argument": "F4",
+      "arguments": [
+        "F1",
+        "F3",
+        "F4"
+      ],
       "coefficients": [
-        -0.36,
-        1.11,
-        -1.12,
-        0.37
+        0.01,
+        -0.02,
+        0.01,
+        0.0
       ]
     },
     {
       "i": 5,
       "sign": "+",
-      "argument": "X1",
+      "arguments": [
+        "X1",
+        "F2"
+      ],
       "coefficients": [
-        -1.87,
-        3.75,
-        -2.48,
-        0.54
+        -0.79,
+        1.71,
+        -1.21,
+        0.56
       ]
     },
     {
       "i": 6,
       "sign": "+",
-      "argument": "F5",
+      "arguments": [
+        "F5",
+        "F6"
+      ],
       "coefficients": [
-        -78.69,
-        163.49,
-        -113.09,
-        25.58
+        -3.16,
+        8.1,
+        -6.93,
+        3.46
       ]
     },
     {
       "i": 6,
       "sign": "−",
-      "argument": "X4",
+      "arguments": [
+        "X4",
+        "X11",
+        "X12",
+        "F7"
+      ],
       "coefficients": [
-        0.85,
-        -1.71,
-        1.37,
-        -0.35
+        -0.22,
+        0.61,
+        -0.48,
+        0.48
       ]
     },
     {
       "i": 7,
       "sign": "+",
-      "argument": "X13",
+      "arguments": [
+        "X5",
+        "X6",
+        "X13"
+      ],
       "coefficients": [
-        -13.62,
-        15.82,
-        -3.16,
-        0.23
+        5.73,
+        -9.91,
+        2.24,
+        1.0
       ]
     },
     {
       "i": 8,
       "sign": "+",
-      "argument": "X11",
+      "arguments": [
+        "X5",
+        "X6",
+        "X11",
+        "X13"
+      ],
       "coefficients": [
-        21.1,
-        -18.68,
-        1.41,
-        1.18
+        7.6,
+        -10.61,
+        1.94,
+        1.52
       ]
     },
     {
       "i": 9,
       "sign": "+",
-      "argument": "X3",
+      "arguments": [
+        "X3"
+      ],
       "coefficients": [
         7.15,
         -9.8,
@@ -207,51 +256,66 @@
     {
       "i": 9,
       "sign": "−",
-      "argument": "X10",
+      "arguments": [
+        "X10",
+        "X11"
+      ],
       "coefficients": [
         0.01,
-        0.02,
-        -0.01,
+        0.03,
+        -0.02,
         0.0
       ]
     },
     {
       "i": 10,
       "sign": "+",
-      "argument": "X3",
+      "arguments": [
+        "X3",
+        "X9"
+      ],
       "coefficients": [
-        16.68,
-        -22.46,
-        11.29,
-        -2.3
+        38.54,
+        -60.35,
+        31.04,
+        -10.68
       ]
     },
     {
       "i": 11,
       "sign": "+",
-      "argument": "X3",
+      "arguments": [
+        "X3",
+        "F6"
+      ],
       "coefficients": [
-        -0.22,
-        0.27,
-        0.41,
-        -0.48
+        0.04,
+        -3.21,
+        18.0,
+        -19.62
       ]
     },
     {
       "i": 12,
       "sign": "+",
-      "argument": "X11",
+      "arguments": [
+        "X11",
+        "F6",
+        "F7"
+      ],
       "coefficients": [
-        -256.81,
-        179.04,
-        -30.4,
-        1.03
+        33.29,
+        -70.59,
+        56.09,
+        -41.47
       ]
     },
     {
       "i": 12,
       "sign": "−",
-      "argument": "F5",
+      "arguments": [
+        "F5"
+      ],
       "coefficients": [
         0.01,
         0.0,
@@ -262,12 +326,16 @@
     {
       "i": 13,
       "sign": "+",
-      "argument": "X3",
+      "arguments": [
+        "X3",
+        "F6",
+        "F8"
+      ],
       "coefficients": [
-        0.04,
-        -0.03,
-        -0.2,
-        0.28
+        -0.44,
+        0.77,
+        -0.17,
+        -0.06
       ]
     }
   ],

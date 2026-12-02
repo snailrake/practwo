@@ -1,6 +1,50 @@
 {
-  "url": "http://127.0.0.1:8022/pages-dist/",
+  "url": "http://127.0.0.1:8053/pages-dist/",
   "checks": [
+    {
+      "name": "The combined chart and all 13 source equations open without a separate step",
+      "passed": true
+    },
+    {
+      "name": "The system reference shows 13 general equations and a compact return button",
+      "passed": true
+    },
+    {
+      "name": "The general equations and entry button fit a phone",
+      "passed": true
+    },
+    {
+      "name": "The general view uses the same ordered arguments as the solver",
+      "passed": true
+    },
+    {
+      "name": "All 11 curves have their indexed name in the legend",
+      "passed": true
+    },
+    {
+      "name": "A legend entry toggles its curve",
+      "passed": true
+    },
+    {
+      "name": "Clicking the X4 curve isolates exactly that series",
+      "passed": true
+    },
+    {
+      "name": "Clicking the same curve position restores every series",
+      "passed": true
+    },
+    {
+      "name": "The X1 minus part shows one set of coefficients and all four arguments in every power",
+      "passed": true
+    },
+    {
+      "name": "All 19 parts in figure (4) have four visible coefficient fields in order",
+      "passed": true
+    },
+    {
+      "name": "The long X2 cubic follows the figure argument order",
+      "passed": true
+    },
     {
       "name": "Default normalization equals the declared radar bounds",
       "passed": true
@@ -18,7 +62,15 @@
       "passed": true
     },
     {
-      "name": "The combined graph stays visible above an edited coefficient at 1366",
+      "name": "The preview uses the left column without covering formulas at 1366",
+      "passed": true
+    },
+    {
+      "name": "The preview leaves sidebar settings accessible at 1366",
+      "passed": true
+    },
+    {
+      "name": "Focusing X4 highlights its actual curve at 1366",
       "passed": true
     },
     {
@@ -30,7 +82,15 @@
       "passed": true
     },
     {
-      "name": "The combined graph stays visible above an edited coefficient at 1280",
+      "name": "The preview uses the left column without covering formulas at 1280",
+      "passed": true
+    },
+    {
+      "name": "The preview leaves sidebar settings accessible at 1280",
+      "passed": true
+    },
+    {
+      "name": "Focusing X4 highlights its actual curve at 1280",
       "passed": true
     },
     {
@@ -42,7 +102,19 @@
       "passed": true
     },
     {
-      "name": "The combined graph stays visible above an edited coefficient at 390",
+      "name": "Mobile keeps the full height for formulas",
+      "passed": true
+    },
+    {
+      "name": "All 13 structural equations wrap inside the phone viewport",
+      "passed": true
+    },
+    {
+      "name": "The full cubic expressions fit a phone without lateral scrolling",
+      "passed": true
+    },
+    {
+      "name": "Mobile opens a readable chart on demand",
       "passed": true
     },
     {
@@ -54,7 +126,51 @@
       "passed": true
     },
     {
+      "name": "The longest equation and its cubic fields wrap at 320 pixels",
+      "passed": true
+    },
+    {
+      "name": "Expanded chart is a modal with one canvas",
+      "passed": true
+    },
+    {
+      "name": "Closing restores focus and the place in the formulas",
+      "passed": true
+    },
+    {
+      "name": "The preview can be hidden without moving the form",
+      "passed": true
+    },
+    {
+      "name": "An unfinished number marks the preview as stale",
+      "passed": true
+    },
+    {
       "name": "Editing the visible coefficient runs a new solution",
+      "passed": true
+    },
+    {
+      "name": "Returning to the general view preserves the current example",
+      "passed": true
+    },
+    {
+      "name": "The left preview works after replacing a scenario",
+      "passed": true
+    },
+    {
+      "name": "Additional X7 also has an active preview",
+      "passed": true
+    },
+    {
+      "name": "A normalization link still opens its sidebar setting",
+      "passed": true
+    },
+    {
+      "name": "Factor navigation returns to the full set of preview curves",
+      "passed": true
+    },
+    {
+      "name": "Returning to the top restores the large graph in the main column",
       "passed": true
     },
     {
@@ -74,7 +190,27 @@
       "passed": true
     },
     {
+      "name": "Limit controls fit five typed characters",
+      "passed": true
+    },
+    {
+      "name": "Red limits stay visible for over-limit data",
+      "passed": true
+    },
+    {
+      "name": "Five-character decimal comma is applied as written",
+      "passed": true
+    },
+    {
       "name": "The new default passes all five numerical checks",
+      "passed": true
+    },
+    {
+      "name": "The assignment table is still a separate computed scenario",
+      "passed": true
+    },
+    {
+      "name": "The original article scenario restores the original product",
       "passed": true
     },
     {

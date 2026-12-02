@@ -100,6 +100,9 @@ details[open] > summary { margin-bottom: 8px; }
 .inline-formula:has(.polynomial-factor) { padding-bottom: 4px; }
 .polynomial-factor { flex-basis: 100%; text-align: center; font-size: .85em; line-height: 1.4; }
 .polynomial-term, .math-piece { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.polynomial-signature, .power-sum-term { max-width: 100%; min-width: 0; }
+.power-sum-term { flex-wrap: wrap; white-space: normal; }
+.power-sum-term > .math-inline { max-width: 100%; min-width: 0; }
 .math-operator { padding: 0 3px; }
 .number-slot { display: inline-flex; align-items: center; position: relative; flex-shrink: 0; margin: 0 2px; }
 .number-slot input { font-family: inherit; font-size: 1em; padding: 3px 5px; height: 1.75em; min-width: 0; max-width: 18ch; text-align: center; border: 1px solid #b4bbc2; border-bottom: 2px solid #59616a; background: #f7f8fa; transition: background .15s, border-color .15s; }

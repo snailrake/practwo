@@ -237,14 +237,71 @@ def polynomial_projection(expression, values=None):
     return None
 
 
+def power_sum_polynomial(expression):
+    """Read a sum with one coefficient per power and the same arguments in each sum."""
+    required = set(expression.dependencies)
+    if len(required) < 2:
+        return None
+
+    def addends(node):
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+            yield from addends(node.left)
+            yield from addends(node.right)
+        else:
+            yield node
+
+    def literal(node):
+        if isinstance(node, ast.Constant):
+            return float(node.value)
+        if isinstance(node, ast.UnaryOp) and isinstance(node.operand, ast.Constant):
+            value = float(node.operand.value)
+            return -value if isinstance(node.op, ast.USub) else value
+        return None
+
+    arguments = None
+    coefficients = {}
+    for term in addends(expression.tree):
+        if isinstance(term, ast.BinOp) and isinstance(term.op, ast.Mult):
+            coefficient = literal(term.left)
+            names = []
+            powers = set()
+            for member in addends(term.right):
+                if isinstance(member, ast.Name):
+                    names.append(member.id)
+                    powers.add(1)
+                elif (isinstance(member, ast.BinOp) and isinstance(member.op, ast.Pow)
+                      and isinstance(member.left, ast.Name) and literal(member.right) in (2, 3)):
+                    names.append(member.left.id)
+                    powers.add(int(literal(member.right)))
+                else:
+                    return None
+            if len(powers) != 1 or len(names) != len(required) or set(names) != required:
+                return None
+            power = powers.pop()
+            if arguments is None:
+                arguments = names
+        else:
+            coefficient = literal(term)
+            power = 0
+        if coefficient is None or power in coefficients:
+            return None
+        coefficients[power] = coefficient
+    if arguments is None:
+        return None
+    return {'arguments': arguments, 'coefficients': [coefficients.get(power, 0.) for power in (3, 2, 1, 0)]}
+
+
 def equation_fields(expression, values=None):
-    factor = polynomial_factor(expression)
-    projection = polynomial_projection(expression, values) if not factor else None
-    argument = 'x' if projection else factor['argument'] if factor else next(iter(expression.dependencies), '')
-    template = projection or factor
+    powers = power_sum_polynomial(expression)
+    factor = polynomial_factor(expression) if not powers else None
+    projection = polynomial_projection(expression, values) if not (powers or factor) else None
+    arguments = powers['arguments'] if powers else expression.dependencies
+    argument = 'x' if projection else factor['argument'] if factor else next(iter(arguments), '')
+    template = powers or projection or factor
     coefficients = template['coefficients'] if template else polynomial_coefficients(expression, argument)
     return {'source': expression.source, 'tex': expression_tex(expression),
             'argument': argument, 'coefficients': coefficients,
+            **({'power_sum_arguments': powers['arguments']} if powers else {}),
             'projection': projection,
             'multiplier': {'source': factor['source'], 'tex': factor['tex']} if factor else None,
             'editable': editable_tree(expression) if coefficients is None else None}

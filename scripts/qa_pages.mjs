@@ -27,7 +27,6 @@ const importConfig=async c=>{
 };
 try{
  const start=performance.now();await page.goto(url);
- await page.getByRole('button',{name:'Перейти к расчёту',exact:true}).click();
  const retry=page.getByRole('button',{name:'Повторить загрузку',exact:true});
  await page.locator('.calculation-status[data-ready=true]').or(retry).waitFor();
  check('The initial solve recovers after an interrupted package request',coreRequests>=2&&!await retry.isVisible());
@@ -37,8 +36,8 @@ try{
  const system4 = await exportResult();
  check('Browser Python starts with the 13 equations of system (4)',system4.y[0].length===13&&system4.factors[0].length===8&&await page.locator('.source-equation').count()===13);
  check('System (4) has editable cubic functions and 8 cubic factor profiles',system4.equation_fields.plus[3].coefficients[0]!==0&&system4.equation_fields.factors.every(f=>f.coefficients[0]!==0));
- check('The worker serves the single-input cubic build without a version-independent model request',
-  system4.config.single_input_cubics===true&&system4.equation_fields.minus[0].argument==='X10'&&
+ check('The worker serves the updated cubic example without a version-independent model request',
+  system4.config.power_sum_cubics===true&&system4.equation_fields.minus[0].power_sum_arguments.join(' ')==='X10 X11 F3 F4'&&
   !requests.some(u=>new URL(u).pathname.endsWith('/python/model.zip')));
  const [nativeSystem4]=JSON.parse(await fs.readFile('report/evidence/system4-experiments.json','utf8'));
  check('The cubic example matches native Python for all 13 trajectories',

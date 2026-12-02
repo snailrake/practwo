@@ -1,5 +1,5 @@
 {
-  "url": "http://127.0.0.1:8022/pages-dist/",
+  "url": "http://127.0.0.1:8053/pages-dist/",
   "checks": [
     {
       "name": "The system (4) coefficient stays at hundredths on focus and is used in the solve",
@@ -10,7 +10,7 @@
       "passed": true
     },
     {
-      "name": "The X4 substitution shows the arguments and both evaluated functions from the solve",
+      "name": "The X4 substitution uses both cubics and their actual inputs",
       "passed": true
     },
     {
@@ -26,7 +26,15 @@
       "passed": true
     },
     {
-      "name": "First screen is the inline cubic editor without an extra click",
+      "name": "Changing the function slice leaves the integrated model intact",
+      "passed": true
+    },
+    {
+      "name": "Editing the three-factor cubic retains every argument and changes the integrated result",
+      "passed": true
+    },
+    {
+      "name": "The table exercise opens in the inline cubic editor",
       "passed": true
     },
     {

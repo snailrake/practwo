@@ -35,11 +35,15 @@ async function cropBounds(name,first,last){
 }
 try{
  await page.goto(url);
+ await ready();
+ check('The combined chart and all 13 source equations open without a separate step',
+   await page.locator('.overview-chart canvas').count()===1 && await page.locator('.equation-editor .source-equation').count()===13);
+ await page.getByRole('button',{name:'Система (4)',exact:true}).click();
  const enter=page.getByRole('button',{name:'Перейти к расчёту',exact:true});
  await enter.waitFor();
  const general=page.locator('.general-system');
  const generalFormulas=await general.locator('.source-equation annotation').allTextContents();
- check('The first view shows 13 general equations through a compact calculation button',
+ check('The system reference shows 13 general equations and a compact return button',
    generalFormulas.length===13 && await general.locator('input, canvas').count()===0 &&
    await enter.evaluate(el=>el.offsetWidth<220 && el.offsetHeight<=40));
  await cropBounds('general',general.locator('.general-heading'),general.locator('.general-equation').nth(4));
@@ -82,19 +86,30 @@ try{
  check('Clicking the X4 curve isolates exactly that series',(await visible.allTextContents()).join(',')==='X₄');
  await chartCanvas.click({position:curvePoint});
  check('Clicking the same curve position restores every series',await visible.count()===11);
+ await page.setViewportSize({width:1366,height:1050});
  await page.evaluate(()=>scrollTo(0,0));
+ await cropBounds('overview',page.locator('.tabs'),legend);
  await page.screenshot({path:path.join(output,'overview.png')});
+ await page.setViewportSize({width:1366,height:950});
  const part=page.getByRole('group',{name:'Вычитаемая часть X1',exact:true});
- const fixed=part.locator('.fixed-arguments a');
- check('The X1 minus part shows one cubic in X10 and the three fixed inputs',
+ const x1Inputs=['X10','X11','F3','F4'];
+ check('The X1 minus part shows one set of coefficients and all four arguments in every power',
    await part.locator('.equation-fields input').count()===4 && await part.locator('select').count()===0 &&
-   await part.locator('.equation-fields a[href="#definition-X10"]').count()===4 &&
-   JSON.stringify(await fixed.evaluateAll(links=>links.map(link=>link.getAttribute('href'))))===JSON.stringify(['#initial-X11','#definition-F3','#definition-F4']) &&
-   base.equation_fields.minus[0].argument==='X10');
+   await part.locator('.equation-fields a').evaluateAll((links,inputs)=>
+     inputs.every(name=>links.filter(link=>link.getAttribute('href')==='#definition-'+name).length===4),x1Inputs) &&
+   base.equation_fields.minus[0].power_sum_arguments.join(' ')===x1Inputs.join(' '));
  const stateRows=page.locator('.equation-editor > .equation-row').filter({has:page.locator('h3[id^="definition-X"]')});
  check('All 19 parts in figure (4) have four visible coefficient fields in order',
    await stateRows.count()===13 && await stateRows.locator('.equation-fields').count()===19 &&
    await stateRows.locator('.equation-fields').evaluateAll(parts=>parts.every(node=>node.querySelectorAll('input').length===4)));
+ const x2=page.getByRole('group',{name:'Первая часть X2',exact:true});
+ const x2Inputs=['X3','X7','X8','X9','F1'];
+ check('The long X2 cubic follows the figure argument order',
+   await x2.locator('.power-sum-term').evaluateAll((terms,inputs)=>
+     terms.length===3&&terms.every(node=>[...node.querySelectorAll('a')].map(link=>link.hash).join(' ')===
+       inputs.map(name=>'#definition-'+name).join(' ')),x2Inputs));
+ await showRow(1);await page.evaluate(()=>document.fonts.ready);
+ await page.locator('.equation-row').nth(1).screenshot({path:path.join(output,'power-sum-x2.png')});
  check('Default normalization equals the declared radar bounds',JSON.stringify(base.config.scales)===JSON.stringify(base.config.radar_limits));
  const t=base.t,y=base.y,indices=base.profile_indices;
  const values=y.flatMap(r=>indices.map(i=>r[i]));const span=Math.max(...values)-Math.min(...values);
@@ -124,6 +139,8 @@ try{
    check('All 13 structural equations wrap inside the phone viewport',
     await page.locator('.source-equation .math-block').evaluateAll(
      blocks=>blocks.length===13&&blocks.every(block=>block.scrollWidth<=block.clientWidth+1)));
+   check('The full cubic expressions fit a phone without lateral scrolling',
+    await stateRows.locator('.equation-fields').evaluateAll(rows=>rows.every(row=>row.scrollWidth<=row.clientWidth+1)));
    await page.getByRole('button',{name:'График ↗',exact:true}).click();
    check('Mobile opens a readable chart on demand',await page.getByRole('dialog').isVisible()&&await page.locator('canvas').count()===1);
    await page.getByRole('button',{name:'Закрыть',exact:true}).click();
@@ -132,6 +149,10 @@ try{
   check('No page overflow at '+width,await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.screenshot({path:path.join(output,'sidebar-'+width+'.png')});
  }
+ await page.setViewportSize({width:320,height:900});await showRow(1);
+ check('The longest equation and its cubic fields wrap at 320 pixels',
+   await x2.locator('.equation-fields').evaluate(el=>el.scrollWidth<=el.clientWidth+1) &&
+   await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await page.setViewportSize({width:1366,height:950});
  const row=await showRow(3),input=row.getByRole('textbox',{name:'Коэффициент a',exact:true}).first();
  await input.click();await page.locator('.overview-mini').waitFor();
@@ -154,7 +175,7 @@ try{
  await input.fill('19.10');await input.press('Tab');await page.waitForTimeout(900);await ready();
  const edited=await exported();
  check('Editing the visible coefficient runs a new solution',edited.config.plus[3]!==base.config.plus[3]&&edited.y.at(-1)[3]!==base.y.at(-1)[3]);
- await page.getByRole('button',{name:'← Система (4)',exact:true}).click();
+ await page.getByRole('button',{name:'Система (4)',exact:true}).click();
  await enter.click();await ready();
  check('Returning to the general view preserves the current example', (await exported()).fingerprint===edited.fingerprint);
  await importConfig(base.config);await showRow(3);
@@ -217,6 +238,12 @@ try{
  check('The new default passes all five numerical checks',await page.getByRole('cell',{name:'Пройдена',exact:true}).count()===5);
  await page.locator('.verification-details').scrollIntoViewIfNeeded();
  await page.locator('.verification-details > section').screenshot({path:path.join(output,'verification.png')});
+ await page.getByRole('button',{name:'По таблице задания',exact:true}).click();await ready();
+ check('The assignment table is still a separate computed scenario',(await exported()).config.initial.length===11);
+ await page.getByRole('button',{name:'Кубический пример (4)',exact:true}).click();await ready();
+ await page.getByRole('button',{name:'Исходные формулы статьи',exact:true}).click();await ready();
+ check('The original article scenario restores the original product',(await exported()).config.minus[0]==='-0.05*X10*X11/(F3*F4)');
+ await page.getByRole('button',{name:'Кубический пример (4)',exact:true}).click();await ready();
  check('No uncaught browser errors',errors.length===0);
  await fs.writeFile(path.join(output,'metrics.json'),JSON.stringify({state_departures:deviations,factor_departures:factors,crops},null,2));
 }catch(e){await page.screenshot({path:path.join(output,'failure.png')});throw e;}

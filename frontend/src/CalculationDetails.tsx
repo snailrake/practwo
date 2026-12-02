@@ -93,7 +93,7 @@ function StateCalculation({ result, index }: { result: Result; index: number }) 
     <div className="calculation-equations">
       {[positive, negative].map((part, i) => part && <div key={i}>
         {part.substitution && <div className="calculation-argument"><MathFormula block source={part.substitution} /></div>}
-        <MathFormula block source={part.formula} />
+        <MathFormula block wrap source={part.formula} />
       </div>)}
     </div>
     <div className="calculation-slope">

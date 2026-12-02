@@ -12,10 +12,11 @@ from scipy.integrate import solve_ivp
 
 from .defaults import (
     STATE_NAMES, FACTOR_NAMES, RADAR_LIMITS, SYSTEM4_NAMES, SYSTEM4_FACTORS,
-    SYSTEM4_RADAR_LIMITS, SYSTEM4_PROFILES, SYSTEM4_ARGUMENTS, polynomial, startup, system4, system4_cubic,
+    SYSTEM4_RADAR_LIMITS, SYSTEM4_PROFILES, SYSTEM4_ARGUMENTS, polynomial, power_sum_source,
+    startup, system4, system4_cubic,
 )
 from .expressions import Expression, ModelError
-from .notation import equation_fields, equation_tex, polynomial_coefficients, system4_equation_tex, to_tex
+from .notation import equation_fields, equation_tex, polynomial_coefficients, power_sum_polynomial, system4_equation_tex, to_tex
 
 
 class SimulationConfig(BaseModel):
@@ -31,6 +32,7 @@ class SimulationConfig(BaseModel):
     plus: list[str] = Field(min_length=11, max_length=13)
     minus: list[str] = Field(min_length=11, max_length=13)
     single_input_cubics: Literal[True] | None = None
+    power_sum_cubics: Literal[True] | None = None
     method: Literal["DOP853", "RK45", "Radau"] = "DOP853"
     rtol: float = Field(default=1e-8, ge=1e-12, le=1e-3)
     atol: float = Field(default=1e-10, ge=1e-14, le=1e-4)
@@ -52,8 +54,10 @@ class SimulationConfig(BaseModel):
             len(values) != n for values in (self.scales, self.plus, self.minus, self.radar_limits)
         ):
             raise ValueError("Таблица 1 требует 11 состояний и 7 факторов, система (4) — 13 состояний и 8 факторов")
-        if self.single_input_cubics and not self.is_system4:
-            raise ValueError("Кубический пример с одним аргументом относится к системе (4)")
+        if (self.single_input_cubics or self.power_sum_cubics) and not self.is_system4:
+            raise ValueError("Кубический пример относится к системе (4)")
+        if self.single_input_cubics and self.power_sum_cubics:
+            raise ValueError("Выберите один вид кубического примера для системы (4)")
         return self
 
     @field_validator("scales")
@@ -106,6 +110,11 @@ class Dynamics:
                         raise ModelError(f"{label}: задайте полином по одному из аргументов: {', '.join(allowed)}")
                 elif set(part.dependencies) != set(allowed):
                     raise ModelError(f"{label}: аргументы по рисунку — {', '.join(allowed)}")
+                elif self.config.power_sum_cubics:
+                    polynomial = (polynomial_coefficients(part, allowed[0]) if len(allowed) == 1
+                                  else power_sum_polynomial(part))
+                    if polynomial is None:
+                        raise ModelError(f"{label}: задайте кубический полином по аргументам {', '.join(allowed)}")
 
     def components(self, t, y):
         factors = []
@@ -222,28 +231,38 @@ def simulate(config: SimulationConfig, *, step_divisor: int = 100):
 
 def random_scenario(use_system4=False, cubic=False):
     """Sample near the corresponding example and accept solved in-range trajectories."""
-    low, high = (.98, 1.02) if use_system4 and cubic else (.94, 1.06)
+    fitted = use_system4 and cubic
     for _ in range(5):
         candidate = (system4_cubic() if cubic else system4()) if use_system4 else startup()
         candidate["name"] = ("Система (4) · случайный кубический пример" if cubic else
                              "Система (4) · случайный пример" if use_system4 else "Случайный учебный пример")
-        candidate["initial"] = [round(x * random.uniform(low, high), 2) for x in candidate["initial"]]
+        if not fitted:
+            candidate["initial"] = [round(x * random.uniform(.94, 1.06), 2) for x in candidate["initial"]]
         if use_system4 and not cubic:
             candidate["factors"] = [str(round(float(value) * random.uniform(.94, 1.06), 2))
                                     for value in candidate["factors"]]
         else:
             names = SimulationConfig(**candidate).variables
-            for kind in ("plus", "minus", "factors"):
-                for index, source in enumerate(candidate[kind]):
-                    if source == '0':
-                        continue
-                    fields = equation_fields(Expression(source, names))
-                    weight = random.uniform(low, high)
-                    projection = fields['projection']
-                    argument = f"({projection['source']})" if projection else fields['argument']
-                    cubic = polynomial(argument, *(weight * c for c in fields['coefficients']))
-                    multiplier = fields['multiplier']
-                    candidate[kind][index] = f"({cubic})*({multiplier['source']})" if multiplier else cubic
+            parts = [(kind, index, source) for kind in ("plus", "minus", "factors")
+                     for index, source in enumerate(candidate[kind]) if source != '0']
+            # Small, sparse edits keep the fitted classroom trajectories in range.
+            for kind, index, source in random.sample(parts, 3) if fitted else parts:
+                fields = equation_fields(Expression(source, names))
+                coefficients = fields['coefficients'].copy()
+                if fitted:
+                    slot = random.randrange(0 if abs(coefficients[0]) > .01 else 1, 4)
+                    coefficients[slot] += random.choice((-.01, .01))
+                else:
+                    weight = random.uniform(.94, 1.06)
+                    coefficients = [weight * c for c in coefficients]
+                if arguments := fields.get('power_sum_arguments'):
+                    candidate[kind][index] = power_sum_source(arguments, coefficients)
+                    continue
+                projection = fields['projection']
+                argument = f"({projection['source']})" if projection else fields['argument']
+                source = polynomial(argument, *coefficients)
+                multiplier = fields['multiplier']
+                candidate[kind][index] = f"({source})*({multiplier['source']})" if multiplier else source
         config = SimulationConfig(**candidate)
         try:
             result = simulate(config)
@@ -252,7 +271,7 @@ def random_scenario(use_system4=False, cubic=False):
         trajectories = np.asarray(result["y"])
         if not np.all((trajectories >= 0) & (trajectories <= config.radar_limits)):
             continue
-        if use_system4 and cubic:
+        if fitted:
             profiles = trajectories[:, SYSTEM4_PROFILES]
             chord = profiles[0] + np.asarray(result["t"])[:, None] / config.t_end * (profiles[-1] - profiles[0])
             if np.any(np.max(np.abs(profiles - chord), axis=0) < .05 * np.ptp(profiles)):
