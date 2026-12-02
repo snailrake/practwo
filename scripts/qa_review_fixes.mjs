@@ -64,6 +64,25 @@ try{
  check('A legend entry toggles its curve',await evaporation.getAttribute('aria-pressed')==='false');
  await evaporation.click();
  await page.evaluate(()=>scrollTo(0,0));
+ const chartCanvas=page.locator('.overview-chart-anchor canvas');
+ const curvePoint=await chartCanvas.evaluate(canvas=>{
+   const x=Math.round(canvas.width*.51);
+   const pixels=canvas.getContext('2d').getImageData(x,0,1,canvas.height).data;
+   const purpleRows=[];
+   for(let y=0;y<canvas.height;y++){
+     const i=y*4;
+     if(pixels[i]===119 && pixels[i+1]===61 && pixels[i+2]===138 && pixels[i+3]===255) purpleRows.push(y);
+   }
+   return purpleRows.length ? {x:x*canvas.clientWidth/canvas.width,
+     y:purpleRows[Math.floor(purpleRows.length/2)]*canvas.clientHeight/canvas.height} : null;
+ });
+ if(!curvePoint) throw Error('The X4 curve must have a visible point');
+ const visible=legend.locator('button[aria-pressed=true] b');
+ await chartCanvas.click({position:curvePoint});
+ check('Clicking the X4 curve isolates exactly that series',(await visible.allTextContents()).join(',')==='X₄');
+ await chartCanvas.click({position:curvePoint});
+ check('Clicking the same curve position restores every series',await visible.count()===11);
+ await page.evaluate(()=>scrollTo(0,0));
  await page.screenshot({path:path.join(output,'overview.png')});
  const part=page.getByRole('group',{name:'Вычитаемая часть X1',exact:true});
  const fixed=part.locator('.fixed-arguments a');

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { AllProfiles, fmt, ProfileLegend } from './Charts';
+import { AllProfiles, fmt, ProfileLegend, type ProfileLine } from './Charts';
 import type { Result, ResultStatus } from './types';
 
 type Props = {
@@ -22,6 +22,7 @@ export function OverviewChart({ r, cursor, comparison, activeIndex, status, side
   const [hidden, setHidden] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [hiddenProfiles, setHiddenProfiles] = useState<number[]>([]);
+  const [solo, setSolo] = useState<ProfileLine | null>(null);
 
   useEffect(() => {
     const container = anchor.current;
@@ -81,6 +82,9 @@ export function OverviewChart({ r, cursor, comparison, activeIndex, status, side
   }, [expanded]);
 
   useEffect(() => { if (hidden) showButton.current?.focus({ preventScroll: true }); }, [hidden]);
+  useEffect(() => {
+    if (!comparison) setSolo(previous => previous?.reference ? null : previous);
+  }, [comparison]);
 
   function open() {
     returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -88,32 +92,44 @@ export function OverviewChart({ r, cursor, comparison, activeIndex, status, side
   }
 
   function toggleProfile(index: number) {
+    if (solo) {
+      setSolo(null);
+      setHiddenProfiles(solo.index === index ? [] : r.profile_indices.filter(i => i !== solo.index && i !== index));
+      return;
+    }
     setHiddenProfiles(previous => previous.includes(index) ? previous.filter(x => x !== index)
       : previous.length < r.profile_indices.length - 1 ? [...previous, index] : previous);
   }
 
+  function toggleOnlyProfile(line: ProfileLine) {
+    setSolo(previous => previous?.index === line.index && previous.reference === line.reference ? null : line);
+    setHiddenProfiles([]);
+  }
+
   const mini = dock.active && dock.room && !hidden;
   const location = { left: dock.left, top: dock.top, width: dock.width };
-  const caption = activeIndex === null ? 'Все 11 характеристик' : 'X' + (activeIndex + 1) + ' · ' + r.state_names[activeIndex];
-  const value = activeIndex === null ? 'Общий результат' : 'X' + (activeIndex + 1) + '(' + fmt(r.config.t_end) + ') = ' + fmt(r.y.at(-1)![activeIndex], 5);
+  const focused = solo?.index ?? activeIndex;
+  const lastValues = (solo?.reference && comparison ? comparison : r).y.at(-1)!;
+  const caption = focused === null ? 'Все 11 характеристик' : 'X' + (focused + 1) + ' · ' + r.state_names[focused];
+  const value = focused === null ? 'Общий результат' : 'X' + (focused + 1) + '(' + fmt(r.config.t_end) + ') = ' + fmt(lastValues[focused], 5);
   const state = messages[status] || value;
 
   return <>
     <div className="overview-chart-anchor" ref={anchor}>
       <div className="overview-chart-space">
         {!expanded && <div className={mini ? 'overview-chart overview-mini' : 'overview-chart'}
-          style={mini ? location : undefined} data-current={status === 'current'} data-active-state={activeIndex === null ? '' : 'X' + (activeIndex + 1)}>
+          style={mini ? location : undefined} data-current={status === 'current'} data-active-state={focused === null ? '' : 'X' + (focused + 1)}>
           {mini && <div className="overview-mini-heading"><h3 title={caption}>{caption}</h3><p title={state}>{state}</p></div>}
           <div className="overview-chart-frame"><AllProfiles r={r} cursor={cursor} comparison={comparison}
             compact={mini} activeIndex={mini ? activeIndex : null} hidden={hiddenProfiles}
-            height={mini ? '100%' : 'var(--overview-chart-height)'} /></div>
+            solo={solo} onLineClick={toggleOnlyProfile} height={mini ? '100%' : 'var(--overview-chart-height)'} /></div>
           {mini && <div className="overview-mini-actions">
             <button type="button" ref={expandButton} onClick={open}>Развернуть</button>
             <button type="button" aria-label="Скрыть мини-график" onClick={() => setHidden(true)}>Скрыть</button>
           </div>}
         </div>}
       </div>
-      <ProfileLegend r={r} hidden={hiddenProfiles} toggle={toggleProfile} />
+      <ProfileLegend r={r} hidden={hiddenProfiles} toggle={toggleProfile} solo={solo} />
     </div>
     {dock.active && !mini && !expanded && <button type="button" ref={showButton}
       className={dock.desktop && dock.room ? 'overview-show overview-show-sidebar' : 'overview-show'}
@@ -126,8 +142,9 @@ export function OverviewChart({ r, cursor, comparison, activeIndex, status, side
       <div className="overview-dialog-heading"><div><h2 id="overview-dialog-title">Временные зависимости</h2><p>{caption}</p></div>
         <button type="button" autoFocus onClick={() => setExpanded(false)}>Закрыть</button></div>
       {status !== 'current' && <p className="note">{messages[status]}. Показан последний корректный расчёт.</p>}
-      <AllProfiles r={r} cursor={cursor} comparison={comparison} activeIndex={activeIndex} hidden={hiddenProfiles} height="min(56dvh, 540px)" />
-      <ProfileLegend r={r} hidden={hiddenProfiles} toggle={toggleProfile} activeIndex={activeIndex} />
+      <AllProfiles r={r} cursor={cursor} comparison={comparison} activeIndex={activeIndex} hidden={hiddenProfiles}
+        solo={solo} onLineClick={toggleOnlyProfile} height="min(56dvh, 540px)" />
+      <ProfileLegend r={r} hidden={hiddenProfiles} toggle={toggleProfile} activeIndex={activeIndex} solo={solo} />
     </dialog>, document.body)}
   </>;
 }

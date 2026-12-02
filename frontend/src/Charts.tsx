@@ -3,8 +3,8 @@ import * as echarts from 'echarts/core';
 import { LineChart, RadarChart, GraphChart, CustomChart } from 'echarts/charts';
 import { TooltipComponent, GridComponent, LegendComponent, MarkLineComponent, AriaComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
-import type { CustomSeriesOption } from 'echarts/charts';
-import type { EChartsCoreOption } from 'echarts/core';
+import type { CustomSeriesOption, LineSeriesOption } from 'echarts/charts';
+import type { ECElementEvent, EChartsCoreOption } from 'echarts/core';
 import type { Result } from './types';
 
 echarts.use([LineChart, RadarChart, GraphChart, CustomChart, TooltipComponent, GridComponent, LegendComponent, MarkLineComponent, AriaComponent, CanvasRenderer]);
@@ -23,11 +23,16 @@ export function chartSymbol(prefix: string, index: number) {
   return prefix + String(index + 1).replace(/\d/g, digit => '₀₁₂₃₄₅₆₇₈₉'[Number(digit)]);
 }
 
-function profileIndices(r: Result, active: number | null) {
-  return active !== null && !r.profile_indices.includes(active) ? [...r.profile_indices, active] : r.profile_indices;
+function profileIndices(r: Result, active: number | null, solo: number | undefined) {
+  const indices = [...r.profile_indices];
+  if (active !== null && !indices.includes(active)) indices.push(active);
+  if (solo !== undefined && !indices.includes(solo)) indices.push(solo);
+  return indices;
 }
 
-export function Chart({ option, height = 300, label, animate = true }: { option: EChartsCoreOption; height?: number | string; label: string; animate?: boolean }) {
+export function Chart({ option, height = 300, label, animate = true, onLineClick }: {
+  option: EChartsCoreOption; height?: number | string; label: string; animate?: boolean; onLineClick?: (seriesName: string) => void;
+}) {
   const host = useRef<HTMLDivElement>(null);
   const instance = useRef<echarts.EChartsType | null>(null);
   useEffect(() => {
@@ -43,6 +48,17 @@ export function Chart({ option, height = 300, label, animate = true }: { option:
       animation: motion, animationDuration: 0, animationDurationUpdate: 180, animationEasingUpdate: 'cubicOut' },
       { notMerge: !animate, replaceMerge: animate ? ['series'] : undefined, lazyUpdate: true });
   }, [option, animate]);
+  useEffect(() => {
+    const chart = instance.current;
+    if (!chart || !onLineClick) return;
+    const click = ({ seriesName }: ECElementEvent) => {
+      if (!seriesName) return;
+      chart.dispatchAction({ type: 'updateAxisPointer', currTrigger: 'leave' });
+      onLineClick(seriesName);
+    };
+    chart.on('click', 'series.line', click);
+    return () => { if (!chart.isDisposed()) chart.off('click', click); };
+  }, [onLineClick]);
   return <div className="chart">
     <div ref={host} role="img" aria-label={label} style={{ height, width: '100%' }} />
     <button className="chart-download" aria-label={'Скачать ' + label} title="Сохранить график PNG" onClick={() => {
@@ -58,7 +74,7 @@ export function Chart({ option, height = 300, label, animate = true }: { option:
 export function lineOption(r: Result, index: number, cursor?: number, comparison?: Result | null, type: 'y' | 'factors' = 'y') {
   const points = (data: Result) => data.t.map((t, i) => [t, data[type][i][index]]);
   const symbol = chartSymbol(type === 'factors' ? 'F' : 'X', index);
-  const series: object[] = [{
+  const series: LineSeriesOption[] = [{
     id: symbol, type: 'line', name: symbol, data: points(r), showSymbol: false,
     lineStyle: { color: '#111', width: 2 },
     markLine: cursor === undefined ? undefined : {
@@ -122,13 +138,19 @@ export function QuarterRadars({ r }: { r: Result }) {
   })}</div>;
 }
 
-export function ProfileLegend({ r, hidden, toggle, activeIndex = null }: {
-  r: Result; hidden: number[]; toggle: (index: number) => void; activeIndex?: number | null;
+export type ProfileLine = { index: number; reference: boolean };
+
+function profileVisible(index: number, hidden: number[], activeIndex: number | null, solo: ProfileLine | null) {
+  return solo ? index === solo.index : index === activeIndex || !hidden.includes(index);
+}
+
+export function ProfileLegend({ r, hidden, toggle, activeIndex = null, solo }: {
+  r: Result; hidden: number[]; toggle: (index: number) => void; activeIndex?: number | null; solo: ProfileLine | null;
 }) {
-  return <ul className="profile-legend" aria-label="Обозначения линий">{profileIndices(r, activeIndex).map((index, position) => {
+  return <ul className="profile-legend" aria-label="Обозначения линий">{profileIndices(r, activeIndex, solo?.index).map((index, position) => {
     const color = profileColors[position] ?? profileColors[0];
-    return <li key={index}><button type="button" aria-pressed={index === activeIndex || !hidden.includes(index)}
-      onClick={() => toggle(index)} disabled={index === activeIndex}>
+    return <li key={index}><button type="button" aria-pressed={profileVisible(index, hidden, activeIndex, solo)}
+      onClick={() => toggle(index)} disabled={!solo && index === activeIndex}>
       <span className="legend-line" style={{ color }} />
       <b style={{ color }}>{chartSymbol('X', index)}</b><span>{r.state_names[index]}</span>
     </button></li>;
@@ -137,11 +159,13 @@ export function ProfileLegend({ r, hidden, toggle, activeIndex = null }: {
 
 type ProfileEndpoint = { symbol: string; value: number; color: string };
 
-function profileEndLabels(time: number, endpoints: ProfileEndpoint[]): CustomSeriesOption {
+function profileAnnotations(time: number, endpoints: ProfileEndpoint[], bounds: number[]): CustomSeriesOption {
   return {
-    id: 'profile-labels', type: 'custom', coordinateSystem: 'cartesian2d', data: [[time, endpoints[0].value]],
+    // Keep the vertical domain fixed when curves are hidden or isolated.
+    id: 'profile-labels', type: 'custom', coordinateSystem: 'cartesian2d', data: bounds.map(y => [time, y]),
     encode: { x: 0, y: 1 }, silent: true, clip: false, animation: false, z: 6, tooltip: { show: false },
-    renderItem({ coordSys }, api) {
+    renderItem({ coordSys, dataIndex }, api) {
+      if (dataIndex !== 0 || !endpoints.length) return;
       const plot = coordSys as { type: 'cartesian2d'; y: number; height: number };
       const top = plot.y;
       const bottom = top + plot.height;
@@ -172,44 +196,61 @@ function profileEndLabels(time: number, endpoints: ProfileEndpoint[]): CustomSer
   };
 }
 
-export function AllProfiles({ r, cursor, comparison, compact = false, activeIndex = null, height = 380, hidden = [] }: {
-  r: Result; cursor: number; comparison: Result | null; compact?: boolean; activeIndex?: number | null; height?: number | string; hidden?: number[];
+export function AllProfiles({ r, cursor, comparison, compact = false, activeIndex = null, height = 380, hidden, solo, onLineClick }: {
+  r: Result; cursor: number; comparison: Result | null; compact?: boolean; activeIndex?: number | null; height?: number | string;
+  hidden: number[]; solo: ProfileLine | null; onLineClick: (line: ProfileLine) => void;
 }) {
   const base = lineOption(r, 0, cursor);
-  const indices = profileIndices(r, activeIndex);
+  const indices = profileIndices(r, activeIndex, solo?.index);
   const values = r.y.flatMap(row => indices.map(index => row[index]));
   const span = Math.max(...values) - Math.min(...values);
+  const domain = comparison ? values.concat(comparison.y.flatMap(row => indices.map(index => row[index]))) : values;
+  const bounds = [Math.min(...domain), Math.max(...domain)];
   const start = r.y[0];
   const end = r.y.at(-1)!;
+  const labelValues = solo?.reference && comparison ? comparison.y.at(-1)! : end;
   // Emphasize deviations large enough to see on the shared vertical scale.
   const curved = indices.map(index => r.y.some((row, frame) => {
     const chord = start[index] + (end[index] - start[index]) * r.t[frame] / r.config.t_end;
     return Math.abs(row[index] - chord) > .03 * span;
   }));
-  const firstVisible = indices.find(index => index === activeIndex || !hidden.includes(index));
+  const firstVisible = indices.find(index => profileVisible(index, hidden, activeIndex, solo));
   const selected: Record<string, boolean> = {};
+  const lines = new Map<string, ProfileLine>();
   const endpoints: ProfileEndpoint[] = [];
   const series: object[] = indices.flatMap((index, position) => {
     const symbol = chartSymbol('X', index);
     const label = symbol + ' · ' + r.state_names[index];
+    const referenceLabel = label + ' · эталон';
     const [current, reference] = lineOption(r, index, index === firstVisible ? cursor : undefined, comparison).series;
     const color = profileColors[position] ?? profileColors[0];
-    const focused = activeIndex === index;
-    const subdued = activeIndex !== null && !focused;
-    selected[label] = focused || !hidden.includes(index);
-    if (selected[label]) endpoints.push({ symbol, value: end[index], color });
+    const focused = (solo?.index ?? activeIndex) === index;
+    const subdued = !solo && activeIndex !== null && !focused;
+    const visible = profileVisible(index, hidden, activeIndex, solo);
+    selected[label] = visible && !solo?.reference;
+    selected[referenceLabel] = visible && (!solo || solo.reference);
+    lines.set(label, { index, reference: false });
+    if (reference) lines.set(referenceLabel, { index, reference: true });
+    if (visible && !compact) endpoints.push({ symbol, value: labelValues[index], color });
     return [
-      { ...current, name: label, itemStyle: { color }, z: focused ? 5 : curved[position] ? 3 : 2,
+      { ...current, name: label, triggerEvent: 'line', itemStyle: { color }, emphasis: { lineStyle: { color } },
+        z: focused ? 5 : curved[position] ? 3 : 2,
         lineStyle: { color, width: focused ? 3 : compact ? 1.4 : curved[position] ? 3 : 1.6,
           opacity: subdued ? compact ? .22 : .5 : curved[position] ? 1 : .65 } },
-      ...(reference ? [{ ...reference, name: label, itemStyle: { color }, lineStyle: { color, type: 'dashed', width: 1 } }] : []),
+      ...(reference ? [{ ...reference, name: referenceLabel, triggerEvent: 'line', itemStyle: { color }, emphasis: { lineStyle: { color } },
+        markLine: solo?.reference ? current.markLine : undefined,
+        lineStyle: { color, type: 'dashed', width: 1 } }] : []),
     ];
   });
-  if (!compact && endpoints.length) series.push(profileEndLabels(r.t.at(-1)!, endpoints));
-  return <Chart label={indices.length === 11 ? 'Все 11 временных зависимостей' : 'Временные зависимости'} height={height} option={{
+  series.push(profileAnnotations(r.t.at(-1)!, endpoints, bounds));
+  return <Chart label={indices.length === 11 ? 'Все 11 временных зависимостей' : 'Временные зависимости'} height={height}
+    onLineClick={name => {
+      const line = lines.get(name);
+      if (line) onLineClick(line);
+    }} option={{
     ...base, series,
       grid: { ...base.grid, ...(compact ? { top: 12, bottom: 20, right: 14, left: 4 } : { right: 56, bottom: 42 }) },
-      tooltip: compact ? { show: false } : base.tooltip,
+      tooltip: compact ? { show: false } : { ...base.tooltip, triggerOn: 'mousemove' },
       xAxis: { ...base.xAxis, splitNumber: compact ? 2 : 5,
         nameTextStyle: { fontSize: 12, fontWeight: 600 },
         axisLabel: { fontSize: compact ? 9 : 12, formatter: (v: number) => fmt(v, compact ? 2 : 3), hideOverlap: true }, ...(compact ? { name: '' } : {}) },
