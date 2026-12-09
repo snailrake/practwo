@@ -33,8 +33,10 @@ def check_report():
 
     check('ZIP integrity', ZipFile(docx).testzip() is None)
     manifest=json.loads((REPORT/'evidence/system4-report-manifest.json').read_text('utf8'))
+    parts = manifest['functions']
+    argument_count = sum(len(part['arguments']) for part in parts)
     check('All formulas are native editable Office Math',
-          len(d._element.body.xpath('.//m:oMath')) == manifest['native_math'] == 28 + 2*len(manifest['functions']))
+          len(d._element.body.xpath('.//m:oMath')) == manifest['native_math'] == 30 + len(parts) + argument_count)
     check('13 real inline figures', len(d.inline_shapes) == 13)
     figure_numbers = [int(m.group(1)) for p in paragraphs if (m := re.match(r'^Рисунок (\d+) –', p))]
     table_numbers = [int(m.group(1)) for p in paragraphs if (m := re.fullmatch(r'Таблица (\d+)', p))]
@@ -93,12 +95,26 @@ def check_report():
         expected=['X'+str(i+1)]*2+['f'+str(i+1)]+plus.split()
         if minus:expected+=['f'+str(i+1)]+minus.split()
         check('Exact figure argument list for X'+str(i+1),math_symbols(equation_table.cell(i,1))==expected)
-    functions=next(t for t in d.tables if t.cell(0,0).text=='Часть' and len(t.columns)==6 and t.cell(0,1).text=='Аргументы')
-    check('All 19 cubic coefficient rows match the integrated model',len(functions.rows)==20 and len(manifest['functions'])==19 and all(
-        functions.cell(row+1,k+2).text==f'{v:.2f}'.replace('.',',')
-        for row,record in enumerate(manifest['functions']) for k,v in enumerate(record['coefficients'])))
-    check('All 19 cubic argument lists match the integrated model', all(
-        math_symbols(functions.cell(row+1,1)) == record['arguments'] for row,record in enumerate(manifest['functions'])))
+    functions=next(t for t in d.tables if t.cell(0,0).text=='Часть' and len(t.columns)==6 and t.cell(0,1).text=='Аргумент')
+    check('All independent coefficient rows are present', len(parts)==19 and len(functions.rows)==argument_count+1)
+    row_index = 1
+    for record in parts:
+        index, sign = record['i'], record['sign']
+        kind = 'plus' if sign == '+' else 'minus'
+        fields = data[0]['equation_fields'][kind][index-1]
+        names, values = fields['additive_arguments'], fields['coefficients']
+        n = len(names)
+        label = kind+' X'+str(index)
+        check(label+' has the integrated arguments and 3n + 1 coefficients',
+              record['arguments']==names and record['coefficients']==values and len(values)==3*n+1)
+        for j, name in enumerate(names):
+            row = functions.rows[row_index]
+            expected = [f'{values[k*n+j]:.2f}'.replace('.', ',') for k in range(3)]
+            expected.append(f'{values[-1]:.2f}'.replace('.', ',') if j==0 else '')
+            check(label+' row for '+name+' matches the integrated model',
+                  math_symbols(row.cells[1])==[name] and [c.text for c in row.cells[2:]]==expected and
+                  math_symbols(row.cells[0])==(['f'+str(index)] if j==0 else []))
+            row_index += 1
     check('Report configuration matches the current numerical evidence',manifest['fingerprint']==data[0]['fingerprint'])
     check('A4 and source margins retained', abs(d.sections[0].page_width.cm - 21) < .01 and all(abs(a-b) < .01 for a,b in zip([d.sections[0].top_margin.cm,d.sections[0].right_margin.cm,d.sections[0].bottom_margin.cm,d.sections[0].left_margin.cm],[2,1.5,2,3])))
     pages = [p.extract_text() for p in reader.pages]

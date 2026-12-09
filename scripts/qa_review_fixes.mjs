@@ -33,9 +33,53 @@ async function cropBounds(name,first,last){
  const a=await first.boundingBox(),b=await last.boundingBox();
  crops[name]=[Math.max(0,Math.floor(Math.min(main.x,a.x)-4)),Math.max(0,Math.floor(a.y-4)),Math.ceil(main.x+main.width),Math.min(page.viewportSize().height,Math.ceil(Math.max(a.y+a.height,b.y+b.height)+4))];
 }
+async function radarVertices(result, maximum){
+ const indices=result.profile_indices;
+ return page.locator('.radar-grid canvas').evaluateAll((canvases,{values,limits,maximum})=>
+   canvases.map((canvas,quarter)=>{
+     const {width,height}=canvas;
+     const radius=Math.min(width,height)*.32;
+     const context=canvas.getContext('2d');
+     const colorAt=(axis,value,rgb)=>{
+       const angle=Math.PI/2+2*Math.PI*axis/limits.length;
+       const x=Math.round(width/2+Math.cos(angle)*radius*value/maximum);
+       const y=Math.round(height/2-Math.sin(angle)*radius*value/maximum);
+       const {data}=context.getImageData(x-3,y-3,7,7);
+       for(let i=0;i<data.length;i+=4){
+         if(data[i+3]>220&&rgb.every((color,j)=>Math.abs(data[i+j]-color)<17)) return true;
+       }
+       return false;
+     };
+     return {red:limits.map((limit,axis)=>colorAt(axis,limit,[182,55,59])),
+       firstGreen:colorAt(0,values[quarter][0],[36,94,85])};
+   }),{ values:result.quarters.map(q=>indices.map(i=>q.values[i])),limits:indices.map(i=>result.radar_scales[i]),maximum });
+}
+async function radarPng(filename){
+ const download=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Скачать Лепестковая диаграмма четверти 1',exact:true}).click();
+ const target=path.join(output,filename);
+ await (await download).saveAs(target);
+ return (await fs.readFile(target)).subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+}
+async function hoverRadarVertex(quarter,axis,value,maximum,count,name){
+ const canvas=page.locator('.radar-grid canvas').nth(quarter);
+ await canvas.scrollIntoViewIfNeeded();
+ const box=await canvas.boundingBox();
+ const radius=Math.min(box.width,box.height)*.32*value/maximum;
+ const angle=Math.PI/2+2*Math.PI*axis/count;
+ await page.mouse.move(box.x+box.width/2+Math.cos(angle)*radius,box.y+box.height/2-Math.sin(angle)*radius);
+ const tip=page.locator('.radar-point-tooltip').filter({hasText:name});
+ await tip.waitFor({timeout:4000});
+ return tip.innerText();
+}
 try{
  await page.goto(url);
  await ready();
+ const scenarios=page.getByRole('group',{name:'Сценарий расчёта',exact:true});
+ const cubic=scenarios.getByRole('button',{name:'Кубические зависимости',exact:true});
+ const special=scenarios.getByRole('button',{name:'Частный случай',exact:true});
+ check('Only the two requested scenarios are visible, with the cubic model active',
+   await scenarios.locator('button').count()===2 && await cubic.getAttribute('aria-pressed')==='true');
  check('The combined chart and all 13 source equations open without a separate step',
    await page.locator('.overview-chart canvas').count()===1 && await page.locator('.equation-editor .source-equation').count()===13);
  await page.getByRole('button',{name:'Система (4)',exact:true}).click();
@@ -93,23 +137,44 @@ try{
  await page.setViewportSize({width:1366,height:950});
  const part=page.getByRole('group',{name:'Вычитаемая часть X1',exact:true});
  const x1Inputs=['X10','X11','F3','F4'];
- check('The X1 minus part shows one set of coefficients and all four arguments in every power',
-   await part.locator('.equation-fields input').count()===4 && await part.locator('select').count()===0 &&
+ check('The X1 minus part has 13 coefficient fields and shows all four arguments in every power',
+   await part.locator('.equation-fields input').count()===13 && await part.locator('select').count()===0 &&
    await part.locator('.equation-fields a').evaluateAll((links,inputs)=>
      inputs.every(name=>links.filter(link=>link.getAttribute('href')==='#definition-'+name).length===4),x1Inputs) &&
-   base.equation_fields.minus[0].power_sum_arguments.join(' ')===x1Inputs.join(' '));
+   base.equation_fields.minus[0].additive_arguments.join(' ')===x1Inputs.join(' '));
  const stateRows=page.locator('.equation-editor > .equation-row').filter({has:page.locator('h3[id^="definition-X"]')});
- check('All 19 parts in figure (4) have four visible coefficient fields in order',
+ const expectedCounts=[4,13,16,7,13,4,10,7,7,13,10,13,4,7,7,7,10,4,10];
+ check('All 19 parts in figure (4) have 3n + 1 visible fields',
    await stateRows.count()===13 && await stateRows.locator('.equation-fields').count()===19 &&
-   await stateRows.locator('.equation-fields').evaluateAll(parts=>parts.every(node=>node.querySelectorAll('input').length===4)));
+   JSON.stringify(await stateRows.locator('.equation-fields').evaluateAll(parts=>parts.map(node=>node.querySelectorAll('input').length)))===
+     JSON.stringify(expectedCounts));
  const x2=page.getByRole('group',{name:'Первая часть X2',exact:true});
  const x2Inputs=['X3','X7','X8','X9','F1'];
  check('The long X2 cubic follows the figure argument order',
-   await x2.locator('.power-sum-term').evaluateAll((terms,inputs)=>
+   await x2.locator('.polynomial-degree').evaluateAll((terms,inputs)=>
      terms.length===3&&terms.every(node=>[...node.querySelectorAll('a')].map(link=>link.hash).join(' ')===
        inputs.map(name=>'#definition-'+name).join(' ')),x2Inputs));
- await showRow(1);await page.evaluate(()=>document.fonts.ready);
- await page.locator('.equation-row').nth(1).screenshot({path:path.join(output,'power-sum-x2.png')});
+ for(const [width,height] of [[1366,768],[390,900],[320,900]]){
+  await page.setViewportSize({width,height});await page.evaluate(()=>document.fonts.ready);
+  for(const index of [1,3]){
+   const row=await showRow(index);
+   check('X'+(index+1)+' formulas fit without clipping or overlap at '+width,
+    await row.evaluate(el=>{
+     const box=el.getBoundingClientRect();
+     return [...el.querySelectorAll('.math-block,.equation-fields,.polynomial-degree')].every(node=>node.scrollWidth<=node.clientWidth+1) &&
+      [...el.querySelectorAll('.polynomial-term')].every(node=>{
+       const term=node.getBoundingClientRect();
+       return term.left>=box.left-1&&term.right<=box.right+1 &&
+        [...node.querySelectorAll('input,.katex')].every(item=>{
+         const child=item.getBoundingClientRect();
+         return child.left>=term.left-1&&child.right<=term.right+1;
+        });
+      });
+    }));
+   await row.screenshot({path:path.join(output,'x'+(index+1)+'-'+width+'.png')});
+  }
+ }
+ await page.setViewportSize({width:1366,height:950});
  check('Default normalization equals the declared radar bounds',JSON.stringify(base.config.scales)===JSON.stringify(base.config.radar_limits));
  const t=base.t,y=base.y,indices=base.profile_indices;
  const values=y.flatMap(r=>indices.map(i=>r[i]));const span=Math.max(...values)-Math.min(...values);
@@ -210,25 +275,55 @@ try{
  await cropBounds('factors',page.locator('.tabs'),page.locator('.factor-equation-row').nth(2));
  await page.screenshot({path:path.join(output,'factors.png')});
  await tab('Лепестковые диаграммы');await page.evaluate(()=>scrollTo(0,0));
- check('Four quarter diagrams use the supplied limits',await page.locator('canvas').count()===4);
+ const radarBase=await exported();
+ const firstScale=page.getByText('Общая шкала 0–1,5 отн. ед.',{exact:true});
+ check('Four quarter diagrams share a relative scale and a two-profile legend',
+   await page.locator('canvas').count()===4&&await firstScale.isVisible()&&
+   await page.getByRole('group',{name:'Обозначения лепестковых диаграмм'}).locator('span').count()===2);
+ const originalVertices=await radarVertices(radarBase,1.5);
+ check('All unequal limits appear at their actual radii on every chart',
+   new Set(radarBase.radar_scales).size>1 && originalVertices.every(quarter=>quarter.red.every(Boolean)&&quarter.firstGreen));
  await cropBounds('radars',page.locator('.tabs'),page.locator('.radar-grid'));
  await page.screenshot({path:path.join(output,'radars.png')});
- await page.getByText('Пределы шкал',{exact:true}).click();
+ await page.getByText('Пределы показателей',{exact:true}).click();
  check('Radar limits have their own R labels',await page.locator('.radar-limit-input').count()===11);
  const firstLimit=page.getByLabel('Предел X1',{exact:true});
  check('Limit controls fit five typed characters',await firstLimit.getAttribute('maxlength')==='5'&&
    await firstLimit.evaluate(el=>el.getBoundingClientRect().width<=65&&el.inputMode==='decimal'));
  await firstLimit.fill('0,125');
  await page.locator('.radar-overflow').first().waitFor();
- check('Red limits stay visible for over-limit data',await page.locator('.radar-grid canvas').count()===4&&
-   await page.locator('.radar-grid canvas').first().evaluate(canvas=>{
-     const pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
-     let red=0;
-     for(let i=0;i<pixels.length;i+=4) if(pixels[i]===182&&pixels[i+1]===55&&pixels[i+2]===59&&pixels[i+3]===255) red++;
-     return red>100;
-   }));
- check('Five-character decimal comma is applied as written',(await exported()).radar_scales[0]===.125);
+ await ready();
+ const radarEdited=await exported();
+ const moved=await radarVertices(radarEdited,1.5);
+ const previous=await radarVertices(radarBase,1.5);
+ check('Only the edited red vertex moves, leaving green vertices outside it on all four diagrams',
+   await firstScale.isVisible()&&await page.locator('.radar-overflow').count()===4&&
+   moved.every(quarter=>quarter.red.every(Boolean)&&quarter.firstGreen) &&
+   previous.every(quarter=>!quarter.red[0]&&quarter.red.slice(1).every(Boolean)));
+ check('Measurement limits preserve numeric trajectories, right-hand sides and ODE divisors',
+   radarEdited.radar_scales[0]===.125&&['t','y','factors','plus','minus','derivatives'].every(key=>
+     JSON.stringify(radarEdited[key])===JSON.stringify(radarBase[key])) &&
+   JSON.stringify(radarEdited.config.scales)===JSON.stringify(radarBase.config.scales));
+ const value=radarEdited.quarters[0].values[0];
+ for(const point of [value,.125]){
+   const text=await hoverRadarVertex(0,0,point,1.5,radarEdited.profile_indices.length,radarEdited.state_names[0]);
+   check('The '+(point===value?'green':'red')+' vertex shows its value, limit and percentage',text.includes('X₁')&&
+     text.includes('Расчётное значение '+value.toLocaleString('ru-RU',{maximumFractionDigits:6}))&&text.includes('Предел 0,125')&&
+     text.includes((value/.125*100).toLocaleString('ru-RU',{maximumFractionDigits:2})+'% от предела'));
+ }
+ check('The cubic scenario radar exports a PNG',await radarPng('radar-export.png'));
+ await firstLimit.fill('-1');
+ check('Invalid limit draft keeps the accepted value and names the valid range',
+   await firstLimit.getAttribute('aria-invalid')==='true'&&await page.getByText(/Действует предел 0,125/).isVisible()&&
+   (await radarVertices(radarEdited,1.5)).every(quarter=>quarter.red[0]));
+ await firstLimit.fill('2,25');
+ await page.getByText('Общая шкала 0–2,5 отн. ед.',{exact:true}).waitFor();
+ await ready();
+ check('An outlying limit expands the common range without clipping the profile',
+   (await radarVertices(await exported(),2.5)).every(quarter=>quarter.red.every(Boolean)&&quarter.firstGreen));
  await firstLimit.fill('1');
+ await firstScale.waitFor();
+ await ready();
  await page.locator('.radar-overflow').first().waitFor({state:'detached'});
  await tab('Все результаты');await page.getByText('Проверка расчёта',{exact:true}).click();
  await page.getByRole('button',{name:'Проверить расчёт',exact:true}).click();
@@ -238,12 +333,57 @@ try{
  check('The new default passes all five numerical checks',await page.getByRole('cell',{name:'Пройдена',exact:true}).count()===5);
  await page.locator('.verification-details').scrollIntoViewIfNeeded();
  await page.locator('.verification-details > section').screenshot({path:path.join(output,'verification.png')});
- await page.getByRole('button',{name:'По таблице задания',exact:true}).click();await ready();
- check('The assignment table is still a separate computed scenario',(await exported()).config.initial.length===11);
- await page.getByRole('button',{name:'Кубический пример (4)',exact:true}).click();await ready();
- await page.getByRole('button',{name:'Исходные формулы статьи',exact:true}).click();await ready();
- check('The original article scenario restores the original product',(await exported()).config.minus[0]==='-0.05*X10*X11/(F3*F4)');
- await page.getByRole('button',{name:'Кубический пример (4)',exact:true}).click();await ready();
+ const [tableReference]=JSON.parse(await fs.readFile('report/evidence/experiments.json','utf8'));
+ const native=page.workers().length===0;
+ let release=()=>{};
+ let staleRequest;
+ if(native){
+  staleRequest=page.waitForRequest(request=>request.url().endsWith('/api/simulate')&&request.postDataJSON()?.plus[3]?.startsWith('(19.1)*'));
+  const delayed=new Promise(resolve=>{release=resolve;});
+  await page.route('**/api/simulate',async route=>{
+   if(route.request().postDataJSON()?.plus[3]?.startsWith('(19.1)*')){await delayed;await route.continue().catch(()=>{});}
+   else await route.continue();
+  });
+ }
+ const cubicInput=page.getByRole('group',{name:'Первая часть X4',exact:true}).getByRole('textbox',{name:'Коэффициент a',exact:true});
+ await cubicInput.fill('19.10');
+ if(staleRequest) await staleRequest;
+ try{
+  await special.click();
+  check('The new scenario cannot export the previous result during a switch',
+   await page.locator('.calculation-status').getAttribute('data-ready')==='false' &&
+    await page.locator('.profile-legend').count()===0);
+ }finally{release();}
+ await ready();
+ const table=await exported();
+ check('The special case loads table expressions, 11 states and its own seven factors',
+  table.config.initial.length===11 && table.config.factors.length===7 &&
+  ['initial','scales','plus','minus','factors'].every(key=>JSON.stringify(table.config[key])===JSON.stringify(tableReference.config[key])) &&
+  table.profile_indices.map(i=>i+1).join(' ')==='1 2 3 4 5 6 7 8 9 10 11');
+ await tab('Лепестковые диаграммы');
+ check('The table scenario plots its own values and limits on the same reference scale',
+   await firstScale.isVisible()&&(await radarVertices(table,1.5)).every(quarter=>quarter.firstGreen&&quarter.red.every(Boolean)));
+ for(const [axis,index] of table.profile_indices.entries()){
+  for(const vertex of [table.quarters[0].values[index],table.radar_scales[index]]){
+   await hoverRadarVertex(0,axis,vertex,1.5,table.profile_indices.length,table.state_names[index]);
+  }
+ }
+ check('Close vertices in the table scenario still show their own characteristic',true);
+ check('The table scenario radar exports a PNG',await radarPng('radar-table-export.png'));
+ await tab('Все результаты');
+ await importConfig(edited.config);
+ check('Importing exported data restores the saved independent coefficients and model',
+   await cubic.getAttribute('aria-pressed')==='true'&&(await exported()).fingerprint===edited.fingerprint);
+ await page.locator('.scenario-files summary').click();
+ await page.getByRole('button',{name:'Сбросить сценарий',exact:true}).click();await ready();
+ check('Reset restores the cubic baseline across the whole model',(await exported()).fingerprint===base.fingerprint);
+ await importConfig(table.config);
+ check('A table export imports back into the table scenario',
+   await special.getAttribute('aria-pressed')==='true'&&(await exported()).fingerprint===table.fingerprint);
+ await cubic.click();await ready();
+ check('Switching back restores the cubic baseline and its characteristic indices',
+   (await exported()).fingerprint===base.fingerprint &&
+   base.profile_indices.map(i=>i+1).join(' ')==='1 2 3 4 5 6 8 9 10 11 12');
  check('No uncaught browser errors',errors.length===0);
  await fs.writeFile(path.join(output,'metrics.json'),JSON.stringify({state_departures:deviations,factor_departures:factors,crops},null,2));
 }catch(e){await page.screenshot({path:path.join(output,'failure.png')});throw e;}

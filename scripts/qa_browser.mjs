@@ -18,8 +18,14 @@ const importConfig=async(config)=>{
  await page.locator('input[type=file]').setInputFiles({name:'scenario.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(config))});
  await page.waitForTimeout(100);await run();
 };
+const resetScenario=async()=>{
+ const button=page.getByRole('button',{name:'Сбросить сценарий',exact:true});
+ if(!await button.isVisible()) await page.locator('.scenario-files summary').click();
+ await button.click();await page.locator('.calculation-status[data-ready=true]').waitFor();
+};
 try{
  await page.goto(baseUrl);
+ const {presets}=await (await fetch(baseUrl+'/api/presets')).json();
  await page.locator('.calculation-status[data-ready=true]').waitFor();
  await selectTab('Все результаты');
  await page.locator('.profile canvas').waitFor();
@@ -38,24 +44,26 @@ try{
  await selectTab('Лепестковые диаграммы');
  check('Four radars retain the 11 required characteristics, including alerting as X12',await page.locator('canvas').count()===4&&await page.locator('tbody tr').count()===11&&await page.getByRole('rowheader',{name:/X12.*Оповещение/}).count()===1);
  await selectTab('Все результаты');
- await page.getByLabel('Модельный пример',{exact:true}).selectOption({label:'Кубические зависимости'});
- await page.locator('.calculation-status[data-ready=true]').waitFor();
+ const scenarios=page.getByRole('group',{name:'Сценарий расчёта',exact:true});
+ check('Two compact options with the cubic scenario active',await scenarios.locator('button').count()===2 &&
+   await scenarios.getByRole('button',{name:'Кубические зависимости',exact:true}).getAttribute('aria-pressed')==='true');
  const coefficient = inlineEditor.getByRole('group',{name:'Первая часть X4',exact:true}).getByRole('textbox',{name:'Коэффициент a',exact:true});
  await coefficient.waitFor();
  const updated = page.waitForResponse(response => response.url().endsWith('/api/simulate') &&
-   response.request().postDataJSON()?.plus[3]?.startsWith('(0.9)*X1**3'));
- await coefficient.fill('0.9');
+   response.request().postDataJSON()?.plus[3]?.startsWith('(19.1)*X1**3'));
+ await coefficient.fill('19.10');
  const updatedResponse = await updated;
  await page.locator('.calculation-status[data-ready=true]').waitFor();
- check('An edit under the combined plot reaches the solver with all formulas on one page',updatedResponse.ok() && await inlineEditor.locator('.equation-fields').count()===29 && await page.locator('.profile canvas').count()===1);
+ check('An edit under the combined plot reaches the solver with all formulas on one page',updatedResponse.ok() && await inlineEditor.locator('.equation-fields').count()===27 && await page.locator('.profile canvas').count()===1);
+ const randomized=page.waitForResponse(response=>response.url().endsWith('/api/simulate') &&
+   response.request().postDataJSON()?.name?.startsWith('Система (4) · случайный'));
  await inlineEditor.getByRole('button',{name:'Заполнить случайными значениями',exact:true}).click();
- await page.locator('.result-line').getByText('Случайный учебный пример',{exact:true}).waitFor();
- check('Random example solves on the same page', await page.locator('.calculation-status[data-ready=true]').isVisible());
- await inlineEditor.getByRole('button',{name:'По таблице задания',exact:true}).click();
- await page.locator('.result-line').getByText('Базовый модельный пример',{exact:true}).waitFor();
+ const randomResponse=await randomized;
+ await page.locator('.calculation-status[data-ready=true]').waitFor();
+ check('Random example solves on the same page',randomResponse.ok());
+ await scenarios.getByRole('button',{name:'Частный случай',exact:true}).click();
  await page.locator('.calculation-status[data-ready=true]').waitFor();
  await page.getByRole('button',{name:'Один график',exact:true}).click();
- await page.getByLabel('Модельный пример',{exact:true}).selectOption('0');await run();
  await page.getByRole('heading',{name:'Временной профиль',exact:true}).waitFor();
  await page.waitForTimeout(250);
  check('Desktop first render with real Python results',await page.locator('canvas').count()===1);
@@ -84,17 +92,19 @@ try{
  check('Four separate quarter radars',await page.locator('canvas').count()===4);
  check('Quarter table includes all eleven rows',await page.locator('tbody tr').count()===11);
  await capture('ui-quarters.png');
- await page.getByText('Пределы шкал',{exact:true}).click();
+ await page.getByText('Пределы показателей',{exact:true}).click();
  const limit = page.getByLabel('Предел X1',{exact:true});
  await limit.fill('0.1');
  const firstValues = await page.locator('tbody tr').first().innerText();
- await page.getByText('За пределом шкалы: X₁.',{exact:false}).first().waitFor();
- check('Values beyond the configured scale remain in the table and the diagrams stay visible',
+ await page.getByText('Выше заданного предела · X₁',{exact:false}).first().waitFor();
+ check('Values beyond the configured limit remain in the table and the diagrams stay visible',
    await page.locator('tbody tr').first().innerText()===firstValues&&await page.locator('.radar-grid canvas').count()===4);
  await limit.fill('1');
  await page.locator('.radar-overflow').first().waitFor({state:'detached'});
  await selectTab('Все результаты');await page.getByText('Сравнение экспериментов',{exact:true}).click();await page.getByRole('button',{name:'Запомнить эталон',exact:true}).click();await selectTab('Лепестковые диаграммы');
- await page.getByLabel('Модельный пример',{exact:true}).selectOption('1');
+ const initialX1=page.getByLabel('X1 начальное условие',{exact:true});
+ if(!await initialX1.isVisible()) await page.getByText('Начальные условия Xᵢ(0)',{exact:true}).click();
+ await initialX1.fill('0.71');
  check('Changed configuration visibly marked stale',await page.locator('.message[role=status]').isVisible());
  await run();check('New scenario calculated',!(await page.locator('.message[role=status]').count()));
  check('Comparison table includes differences',await page.getByRole('columnheader',{name:'Разность',exact:true}).isVisible());
@@ -106,12 +116,12 @@ try{
  await capture('ui-equations.png');
  await page.getByLabel('Функция плюс X1',{exact:true}).fill("__import__('os')");await run();
  check('Unsafe expression rejected visibly',await page.getByRole('alert').isVisible());
- await page.getByLabel('Модельный пример',{exact:true}).selectOption('0');await run();
+ await resetScenario();
  await selectTab('Внешние факторы');await page.locator('.factor-equation-row').nth(4).getByText('Запись формулы',{exact:true}).click();await page.getByLabel('Формула F5',{exact:true}).fill('0');await run();
  check('Zero divisor rejected',await page.getByRole('alert').isVisible());
  const restored = page.waitForResponse(response => response.url().endsWith('/api/simulate') &&
    response.request().postDataJSON()?.name === 'Базовый модельный пример');
- await page.getByLabel('Модельный пример',{exact:true}).selectOption('0');
+ await resetScenario();
  const restoredResponse = await restored;
  if (!restoredResponse.ok()) throw Error(`Restoring the baseline returned HTTP ${restoredResponse.status()}`);
  await page.locator('.calculation-status[data-ready=true]').waitFor();
@@ -139,10 +149,10 @@ try{
  check('Graph PNG export has bytes',(await fs.stat(path.join(output,'ui-chart-export.png'))).size>10000);
  await page.getByLabel('X1 начальное условие',{exact:true}).fill('0.75');await run();
  check('Initial conditions editing recomputes',!(await page.getByRole('alert').count()));
- const base=(await (await fetch(baseUrl+'/api/presets')).json()).presets[0];
+ const [base]=presets;
  await importConfig(base);
  check('Scenario JSON import restores baseline',!(await page.getByRole('alert').count())&&!(await page.locator('.message[role=status]').count()));
- await page.getByLabel('Модельный пример',{exact:true}).selectOption('3');await run();
+ await importConfig(presets[3]);
  check('Volume experiment uses original model',!(await page.getByRole('alert').count()));
  await page.getByText('Дополнительные настройки',{exact:true}).click();await page.getByText('Решатель и точность',{exact:true}).click();await page.getByLabel('t_end',{exact:true}).fill('0.8');await run();
  check('Different intervals are not silently compared',await page.getByText('Для сравнения нужны одинаковая система и одинаковый интервал времени.',{exact:true}).isVisible());

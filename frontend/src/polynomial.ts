@@ -7,7 +7,7 @@ export function roundCoefficient(value: number) {
 }
 
 export function coefficientText(value: number, round: boolean) {
-  return round && !Number.isInteger(value) && roundCoefficient(value) === value
+  return round && roundCoefficient(value) === value
     ? value.toFixed(2) : String(value);
 }
 
@@ -40,14 +40,16 @@ export function polynomialValue(coefficients: number[], x: number): number | nul
   return result;
 }
 
-export function powerSumSource(coefficients: number[], args: string[]) {
-  const terms = coefficients.slice(0, 3).flatMap((value, i) => {
-    if (value === 0) return [];
-    const power = 3 - i;
-    const basis = args.map(name => power === 1 ? name : name + '**' + power).join('+');
-    return [`(${value})*(${basis})`];
-  });
-  if (!terms.length) terms.push('0*(' + args.join('+') + ')');
-  if (coefficients[3] !== 0) terms.push('(' + coefficients[3] + ')');
-  return terms.join('+');
+export function additiveCubicSource(coefficients: number[], args: string[]) {
+  const terms: string[] = [];
+  const size = args.length;
+  for (const power of [3, 2, 1]) {
+    args.forEach((name, j) => {
+      const value = coefficients[(3-power)*size + j];
+      if (value !== 0) terms.push(`(${value})*${name}${power === 1 ? '' : '**' + power}`);
+      else if (power === 1 && !coefficients[j] && !coefficients[size+j]) terms.push('0*' + name);
+    });
+  }
+  if (coefficients[3*size] !== 0) terms.push('(' + coefficients[3*size] + ')');
+  return terms.join('+') || '0';
 }

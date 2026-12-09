@@ -33,6 +33,10 @@
       "passed": true
     },
     {
+      "name": "Two compact options with the cubic scenario active",
+      "passed": true
+    },
+    {
       "name": "An edit under the combined plot reaches the solver with all formulas on one page",
       "passed": true
     },
@@ -101,7 +105,7 @@
       "passed": true
     },
     {
-      "name": "Values beyond the configured scale remain in the table and the diagrams stay visible",
+      "name": "Values beyond the configured limit remain in the table and the diagrams stay visible",
       "passed": true
     },
     {

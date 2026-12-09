@@ -1,0 +1,30 @@
+{
+  "samples": 401,
+  "absolute_tolerance": 1e-10,
+  "scipy": "1.17.1",
+  "original_revision": "539e0084d1606eb9c914ad54771c69cd269b3e05",
+  "cubic": {
+    "y": 3.4638958368304884e-14,
+    "factors": 0.0,
+    "plus": 1.3500311979441904e-13,
+    "minus": 1.942890293094024e-15,
+    "derivatives": 1.3500311979441904e-13,
+    "derivatives_at_original_states": 3.552713678800501e-14,
+    "original_fingerprint": "71bb35876f810ceb7c9fb22ce5211d32d0edf901d5443ed520422372a5d9e006",
+    "original_result_sha256": "0da2e4b22a13214d47b16c93b06486f1fb2b9c0267fd20c28ae0592639df7f9f",
+    "current_fingerprint": "3688e9de1ff036b538cc7a759023076794e7df0b06eb15284f1bba7fea2fb6de",
+    "states": 13
+  },
+  "table": {
+    "y": 0.0,
+    "factors": 0.0,
+    "plus": 0.0,
+    "minus": 0.0,
+    "derivatives": 0.0,
+    "derivatives_at_original_states": 0.0,
+    "original_fingerprint": "623fcfc1cfe340e15410986a3578b54d3fa858b7461ce6dc5cbad3b65a43fa5b",
+    "original_result_sha256": "29c857b68e4602d4cfa0d0e2cf83609c1987095fcc9a9e63f38b8369a0f6ece5",
+    "current_fingerprint": "623fcfc1cfe340e15410986a3578b54d3fa858b7461ce6dc5cbad3b65a43fa5b",
+    "states": 11
+  }
+}

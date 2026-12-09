@@ -49,7 +49,7 @@ def test_random_example_preserves_dependencies_and_fits_the_radar_limits(monkeyp
     result = simulate(SimulationConfig(**config))
     assert result['dependencies'] == simulate(SimulationConfig(**BASE))['dependencies']
     assert all(0 <= value <= limit for row in result['y'] for value, limit in zip(row, result['radar_scales']))
-    assert result['equation_fields']['plus'][4]['multiplier']['source'] == '0.0145 / X1 ** 2.1'
+    assert config['plus'] == BASE['plus'] and config['minus'] == BASE['minus']
 
 
 def test_alternate_sign_mode_cannot_be_submitted():

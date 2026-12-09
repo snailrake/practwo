@@ -70,20 +70,22 @@ def polynomial(argument, a, b, c, d):
     return f'({a})*{argument}**3+({b})*{argument}**2+({c})*{argument}+({d})'
 
 
-def power_sum_source(arguments, coefficients):
-    """One set of four coefficients shared by the listed arguments."""
-    a, b, c, d = rounded_coefficients(coefficients)
+def additive_cubic_source(arguments, coefficients):
+    """Serialize coefficients in degree order, followed by the one constant."""
+    count = len(arguments)
     terms = []
-    for power, coefficient in ((3, a), (2, b), (1, c)):
-        if coefficient:
-            basis = '+'.join(f'{name}**{power}' if power > 1 else name for name in arguments)
-            terms.append(f'({coefficient})*({basis})')
-    if not terms:
-        # Keep the editable argument list even when the user sets a, b and c to zero.
-        terms.append(f'0*({"+".join(arguments)})')
-    if d:
-        terms.append(f'({d})')
-    return '+'.join(terms)
+    for offset, power in enumerate((3, 2, 1)):
+        for j, name in enumerate(arguments):
+            value = coefficients[offset * count + j]
+            if value:
+                basis = f'{name}**{power}' if power > 1 else name
+                terms.append(f'({value})*{basis}')
+            elif power == 1 and not (coefficients[j] or coefficients[count + j]):
+                # Retain arguments in the editor when their three coefficients are zero.
+                terms.append(f'0*{name}')
+    if coefficients[-1]:
+        terms.append(f'({coefficients[-1]})')
+    return '+'.join(terms) or '0'
 
 
 class UnitArgument(ast.NodeTransformer):
@@ -202,13 +204,13 @@ def system4_cubic():
     config = deepcopy(BASE)
     config.update(
         name='Система (4) · кубический пример',
-        power_sum_cubics=True,
+        additive_cubics=True,
         initial=[.25, .55, .90, .80, .03, .65, .12, .08, .65, .15, .45, .15, .15],
         scales=SYSTEM4_RADAR_LIMITS.copy(),
         radar_limits=SYSTEM4_RADAR_LIMITS.copy(),
     )
-    # Four coefficients per part, fitted to the previous classroom trajectories.
-    # Arguments come from the corresponding part of figure (4), in its order.
+    # Copy the classroom coefficients from the previous common-coefficient cubics.
+    # Every argument now has its own slot, even when the initial values coincide.
     cubics = {
         'plus': [
             (2.92, -7.92, 8.97, -2.36), (2.75, -1.11, -5.73, 12.31),
@@ -231,10 +233,10 @@ def system4_cubic():
             arguments = pair[column].split()
             if not arguments:
                 expressions.append('0')
-            elif len(arguments) == 1:
-                expressions.append(polynomial(arguments[0], *coefficients))
             else:
-                expressions.append(power_sum_source(arguments, coefficients))
+                a, b, c, d = rounded_coefficients(coefficients)
+                count = len(arguments)
+                expressions.append(additive_cubic_source(arguments, [a]*count + [b]*count + [c]*count + [d]))
         config[kind] = expressions
     config['factors'] = [
         polynomial('t', *values) for values in [

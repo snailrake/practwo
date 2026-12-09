@@ -33,33 +33,57 @@ try{
  await tab('Все результаты');
  await page.locator('.profile canvas').waitFor();
  check('All results starts with the combined plot',await page.locator('canvas').count()===1);
+ const scenarios=page.getByRole('group',{name:'Сценарий расчёта',exact:true});
+ const cubic=scenarios.getByRole('button',{name:'Кубические зависимости',exact:true});
+ const special=scenarios.getByRole('button',{name:'Частный случай',exact:true});
+ check('Exactly two scenarios, with cubic dependencies selected on load',
+  await scenarios.locator('button').count()===2&&await cubic.getAttribute('aria-pressed')==='true');
  const system4 = await exportResult();
  check('Browser Python starts with the 13 equations of system (4)',system4.y[0].length===13&&system4.factors[0].length===8&&await page.locator('.source-equation').count()===13);
  check('System (4) has editable cubic functions and 8 cubic factor profiles',system4.equation_fields.plus[3].coefficients[0]!==0&&system4.equation_fields.factors.every(f=>f.coefficients[0]!==0));
  check('The worker serves the updated cubic example without a version-independent model request',
-  system4.config.power_sum_cubics===true&&system4.equation_fields.minus[0].power_sum_arguments.join(' ')==='X10 X11 F3 F4'&&
+  system4.config.additive_cubics===true&&system4.equation_fields.minus[0].additive_arguments.join(' ')==='X10 X11 F3 F4'&&
   !requests.some(u=>new URL(u).pathname.endsWith('/python/model.zip')));
  const [nativeSystem4]=JSON.parse(await fs.readFile('report/evidence/system4-experiments.json','utf8'));
  check('The cubic example matches native Python for all 13 trajectories',
   system4.fingerprint===nativeSystem4.fingerprint && system4.t.length===nativeSystem4.t.length &&
   system4.y.every((row,j)=>row.every((value,i)=>Math.abs(value-nativeSystem4.y[j][i])<1e-9)));
  check('All 11 selected results use the original figure indices',JSON.stringify(system4.profile_indices)===JSON.stringify([0,1,2,3,4,5,7,8,9,10,11]));
+ const input=page.getByRole('group',{name:'Вычитаемая часть X4',exact:true}).getByLabel('Коэффициент a при F3',{exact:true});
+ await input.fill('0.02');
+ const edited=await exportResult();
+ check('One independent coefficient changes only its term in browser Python',
+  edited.equation_fields.minus[3].coefficients.every((v,i)=>v===(i===1?.02:system4.equation_fields.minus[3].coefficients[i]))&&
+  Math.abs(edited.minus[0][3]-system4.minus[0][3]-.01*system4.factors[0][2]**3)<1e-12&&
+  edited.y.at(-1)[3]!==system4.y.at(-1)[3]);
+ await special.click();await run();
+ const table=await exportResult();
+ check('Switching to the table loads its own complete configuration',
+  await special.getAttribute('aria-pressed')==='true'&&
+  await page.locator('.equation-editor h3[id^="definition-X"]').count()===11&&table.config.factors.length===7);
  await page.getByRole('button',{name:'Один график',exact:true}).click();
- await page.getByLabel('Модельный пример',{exact:true}).selectOption('0');await run();
  await page.getByRole('heading',{name:'Временной профиль',exact:true}).waitFor();loadMs=performance.now()-start;
  check('Static site starts a real Python computation',page.workers().length>0&&requests.some(u=>u.includes('/runtime/pyodide.mjs')));
  await page.screenshot({path:path.join(output,'pages-dynamics.png')});
  const native=JSON.parse(await fs.readFile('report/evidence/experiments.json','utf8'));
  const browserResults=[];
  for(let i=0;i<4;i++){
-  if(i){await page.getByLabel('Модельный пример',{exact:true}).selectOption(String(i));await run();}
+  if(i) await importConfig(native[i].config);
   const result=await exportResult();browserResults.push(result);
   const sameGrid=result.t.length===native[i].t.length&&result.t.every((v,j)=>Math.abs(v-native[i].t[j])<1e-14);
   const error=sameGrid?Math.max(...result.y.flatMap((row,j)=>row.map((v,k)=>Math.abs(v-native[i].y[j][k])/(1+Math.abs(native[i].y[j][k]))))):Infinity;
   largestDifference=Math.max(largestDifference,error);
-  check('Scenario '+(i+1)+' matches native Python on the full grid',sameGrid&&error<1e-9&&result.fingerprint===native[i].fingerprint);
+  check('Table dataset '+(i+1)+' matches native Python on the full grid',sameGrid&&error<1e-9&&result.fingerprint===native[i].fingerprint);
  }
- const baseline=browserResults[0];await importConfig(baseline.config);
+ const baseline=browserResults[0];
+ await importConfig(edited.config);
+ check('The cubic experiment can be exported and imported in the static build',
+  await cubic.getAttribute('aria-pressed')==='true'&&(await exportResult()).fingerprint===edited.fingerprint);
+ await page.locator('.scenario-files summary').click();
+ await page.getByRole('button',{name:'Сбросить сценарий',exact:true}).click();await run();
+ check('Reset restores the entire cubic scenario in the static build',(await exportResult()).fingerprint===system4.fingerprint);
+ await special.click();await run();
+ check('The table scenario is restored exactly after switching back',(await exportResult()).fingerprint===baseline.fingerprint);
  check('Four task-focused navigation sections',JSON.stringify(await page.locator('.tabs button').allTextContents())===JSON.stringify(['Все результаты','Зависимости','Внешние факторы','Лепестковые диаграммы']));
  check('Technical controls are collapsed initially',!(await page.getByLabel('rtol',{exact:true}).isVisible())&&!(await page.getByRole('button',{name:'Проверить расчёт',exact:true}).isVisible()));
  await page.getByRole('button',{name:'Все 11 графиков',exact:true}).click();
@@ -86,12 +110,12 @@ try{
   const href=await page.getByRole('link',{name:kind==='docx'?'Отчёт DOCX ↓':'PDF ↓',exact:true}).getAttribute('href');
   const response=await context.request.get(href);const bytes=await response.body();
   const file=await fs.readFile('report/Практическая_работа_2_Химический_выброс.'+kind);
-  check('Published '+kind+' is exactly the final report',response.ok()&&createHash('sha256').update(bytes).digest('hex')===createHash('sha256').update(file).digest('hex'));
+  check('Pages build '+kind+' is exactly the final report',response.ok()&&createHash('sha256').update(bytes).digest('hex')===createHash('sha256').update(file).digest('hex'));
  }
  const manifest=await(await context.request.get(new URL('runtime-manifest.json',url).href)).json();
  for(const [name,hash] of Object.entries(manifest.python_sources_sha256)){
   const source=(await fs.readFile('backend/'+name,'utf8')).replaceAll('\r\n','\n');
-  check('Published Python source matches repository: '+name,createHash('sha256').update(source).digest('hex')===hash);
+  check('Python source packaged for Pages matches repository: '+name,createHash('sha256').update(source).digest('hex')===hash);
  }
  // A fresh instance of the same production worker reports its actual interpreter.
  const workerURL=page.workers()[0].url();

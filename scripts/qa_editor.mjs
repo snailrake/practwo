@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { polynomialSource, polynomialValue } from '../frontend/src/polynomial.ts';
@@ -34,6 +35,10 @@ const importConfig = async config => {
   await page.locator('input[type=file]').setInputFiles({ name: 'scenario.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(config)) });
   await page.waitForTimeout(80); await ready();
 };
+const importedStartup = JSON.parse(execFileSync(process.env.PRACTWO_PYTHON ??
+  (process.platform === 'win32' ? '.venv/Scripts/python.exe' : 'python'),
+  ['-X', 'utf8', '-c', 'import json; from backend.defaults import startup; print(json.dumps(startup()))'],
+  { encoding: 'utf8' }));
 try {
   await page.goto(url);
   await ready();
@@ -63,7 +68,7 @@ try {
     [0, 2, 3].every(i => negative.includes('\\left(' + display(rounded.factors[0][i]) + '\\right)')) &&
     minusText === display(rounded.minus[0][3]) &&
     await example.locator('.calculation-values a[href="#definition-F4"]').count() === 1 &&
-    await x4.locator('.power-sum-term a[href="#definition-F3"]').count() === 3);
+    await x4.locator('.polynomial-degree a[href="#definition-F3"]').count() === 3);
   check('The worked slope subtracts the negative part and uses the actual divisor',
     (await slope.textContent()).includes('\\frac{' + plusText + '-\\left(' + minusText + '\\right)}{' + display(rounded.config.scales[3]) + '}') &&
     (await slope.textContent()).endsWith(display(rounded.derivatives[0][3])));
@@ -84,22 +89,24 @@ try {
   await selectPart('minus');
   const detailedArgument = page.getByLabel('По горизонтали', { exact: true });
   await page.waitForFunction(() => document.querySelector('[aria-label="По горизонтали"]')?.value === 'F1');
-  await coefficient('a').waitFor();
+  const aForF4 = coefficient('a при F4');
+  await aForF4.waitFor();
   await detailedArgument.selectOption('F4');
   check('Changing the function slice leaves the integrated model intact',
     (await exportResult()).fingerprint === recalculated.fingerprint);
-  const nextA = await coefficient('a').inputValue();
+  const nextA = await aForF4.inputValue();
   const editedA = Number((Number(nextA) + .01).toFixed(2));
-  await coefficient('a').fill(String(editedA));
+  await aForF4.fill(String(editedA + .004).replace('.', ','));
+  await aForF4.press('Enter');
   const detailed = await exportResult();
   const editedCubic = detailed.equation_fields.minus[3];
   check('Editing the three-factor cubic retains every argument and changes the integrated result',
-    await detailedArgument.locator('option').count() === 3 && editedCubic.power_sum_arguments.join(' ') === 'F1 F3 F4' &&
-    editedCubic.coefficients[0] === editedA &&
-    Math.abs(detailed.minus[0][3]-recalculated.minus[0][3]-.01*[0,2,3].reduce((sum,i)=>sum+rounded.factors[0][i]**3,0)) < 1e-12 &&
+    await detailedArgument.locator('option').count() === 3 && editedCubic.additive_arguments.join(' ') === 'F1 F3 F4' &&
+    await aForF4.inputValue() === editedA.toFixed(2) &&
+    editedCubic.coefficients.every((v,i)=>v===(i===2?editedA:recalculated.equation_fields.minus[3].coefficients[i])) &&
+    Math.abs(detailed.minus[0][3]-recalculated.minus[0][3]-.01*rounded.factors[0][3]**3) < 1e-12 &&
     detailed.y.at(-1)[3] !== recalculated.y.at(-1)[3]);
-  await page.getByLabel('Модельный пример', { exact: true }).selectOption({ label: 'Кубические зависимости' });
-  await ready(); await tab('Зависимости'); await settled();
+  await importConfig(importedStartup); await tab('Зависимости'); await settled();
   const startup = await exportResult();
   check('The table exercise opens in the inline cubic editor', await page.getByRole('heading', { name: 'Редактор зависимостей', exact: true }).isVisible() && await page.getByLabel('Вид формулы', { exact: true }).inputValue() === '3');
   const startupA = await coefficient('a').inputValue();
@@ -161,8 +168,9 @@ try {
   check('Editing the cubic changes actual system results', Math.abs(edited.y.at(-1)[3] - startup.y.at(-1)[3]) > 1e-6);
   await coefficient('d').fill('0,345');
   await coefficient('d').press('Enter');
-  check('Inline inputs accept a decimal comma and round the number used in the solve',
-    await coefficient('d').inputValue() === '0.35' && (await exportResult()).config.plus[3].endsWith('(0.35)'));
+  const precise = await exportResult();
+  check('Table-native inline inputs accept a decimal comma at full precision',
+    Number((await coefficient('d').inputValue()).replace(',', '.')) === .345 && precise.config.plus[3].endsWith('(0.345)'));
   const beforeDraft = requests;
   await coefficient('a').fill('-'); await page.waitForTimeout(650);
   check('Incomplete inline input pauses computation and stale export', await page.getByRole('button', { name: 'Результат JSON ↓', exact: true }).isDisabled() && requests === beforeDraft);
@@ -200,7 +208,8 @@ try {
     }
   }
   await page.getByLabel('Что рассчитываем', { exact: true }).selectOption('3'); await selectPart('plus'); await settled();
-  await page.getByLabel('Модельный пример', { exact: true }).selectOption('0'); await ready(); await settled();
+  await page.locator('.scenario-files summary').click();
+  await page.getByRole('button', { exact: true, name: 'Сбросить сценарий' }).click(); await ready(); await settled();
   const baseline = await exportResult();
   check('Original assignment stays available with its exact linear function', baseline.config.plus[3] === '0.9*X1' && await activePart.locator('.inline-formula input').count() === 2);
   await coefficient('c').fill('1.1'); await ready(); await reset(); await ready(); await settled();
@@ -261,7 +270,7 @@ try {
     check('An obsolete error cannot overwrite the newer solve', (await exportResult()).config.initial[0] === .74 && await page.getByRole('alert').count() === 0);
     await page.unroute('**/api/simulate');
   }
-  await page.getByLabel('Модельный пример', { exact: true }).selectOption('4'); await ready(); await tab('Зависимости'); await settled();
+  await importConfig(importedStartup); await tab('Зависимости'); await settled();
   for (const width of [1280,800,390]) {
     await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(180);
     check('Inline formula and page fit width ' + width, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));

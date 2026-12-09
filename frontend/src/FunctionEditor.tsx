@@ -3,9 +3,9 @@ import { CalculationDetails } from './CalculationDetails';
 import { Chart, fmt, lineOption } from './Charts';
 import { MathFormula, SourceEquation } from './Math';
 import { call } from './compute';
-import { FixedArguments, InlineExpression, PolynomialFields, argumentListTex, numeric, replaceLiterals, validNumber } from './InlineFormula';
+import { InlineExpression, PolynomialFields, argumentListTex, coefficientName, numeric, replaceLiterals, validNumber } from './InlineFormula';
 import type { Editable } from './InlineFormula';
-import { coefficientText, polynomialSource, polynomialValue, powerSumSource, roundCoefficient } from './polynomial';
+import { additiveCubicSource, coefficientText, polynomialSource, polynomialValue, roundCoefficient } from './polynomial';
 import type { Config, PolynomialProjection, Result, ResultStatus } from './types';
 
 type Kind = 'plus' | 'minus' | 'factors';
@@ -19,7 +19,7 @@ type Preview = {
   points: Points; fixed: Record<string, number>; reference_x: number;
   reference_y: number | null; coefficients: number[] | null; degree: number | null; factor: PolynomialFactor | null;
   projection?: PolynomialProjection | null;
-  power_sum_arguments?: string[];
+  additive_arguments?: string[];
 };
 type Form = 'formula' | 0 | 1 | 2 | 3;
 type Props = {
@@ -30,7 +30,6 @@ type Props = {
   onReset: (index: number, external: boolean) => void;
 };
 const forms = ['Постоянная', 'Линейная', 'Квадратичная', 'Кубическая'];
-const letters = ['a', 'b', 'c', 'd'];
 const chartHeight = 'var(--editor-chart-height, 320px)';
 const plotGrid = { left: 9, right: 34, top: 30, bottom: 20, containLabel: true };
 const axisText = { fontSize: 14, color: '#333' };
@@ -59,7 +58,7 @@ function useFunctionPart(config: Config, kind: Kind, index: number, onChange: Pr
   const polynomial = typeof form === 'number';
   const factor = preview?.factor;
   const projection = preview?.projection;
-  const powerSumArguments = preview?.power_sum_arguments;
+  const additiveArguments = preview?.additive_arguments;
   const valid = polynomial ? coefficients.every(validNumber) : literals.every(validNumber);
   const domainValid = Number.isFinite(start) && Number.isFinite(end) && start < end && Math.max(Math.abs(start), Math.abs(end)) <= 1e6;
   const sourceCurrent = preview?.source === source && preview?.argument === argument;
@@ -73,8 +72,8 @@ function useFunctionPart(config: Config, kind: Kind, index: number, onChange: Pr
         if (!current) return;
         setPreview(data); setPending(false);
         const preferredArgument = data.projection?.variable ?? data.factor?.argument ??
-          (data.dependencies.includes(argument) ? argument : (data.power_sum_arguments ?? data.dependencies)[0]);
-        if ((form === null || config.single_input_cubics) && preferredArgument && preferredArgument !== argument && !external) {
+          (data.dependencies.includes(argument) ? argument : (data.additive_arguments ?? data.dependencies)[0]);
+        if (form === null && preferredArgument && preferredArgument !== argument && !external) {
           setArgument(preferredArgument); return;
         }
         const inputs = data.projection?.coefficients ?? data.coefficients;
@@ -118,7 +117,7 @@ function useFunctionPart(config: Config, kind: Kind, index: number, onChange: Pr
     const next = coefficients.map((value, j) => j === i ? text : value);
     setCoefficients(next);
     if (!next.every(validNumber)) return;
-    if (powerSumArguments) write(powerSumSource(next.map(numeric), powerSumArguments));
+    if (additiveArguments) write(additiveCubicSource(next.map(numeric), additiveArguments));
     else write(polynomialSource(next.map(numeric), projection ? '(' + projection.source + ')' : argument,
       factor?.source, fixedArguments));
   }
@@ -158,7 +157,7 @@ function useFunctionPart(config: Config, kind: Kind, index: number, onChange: Pr
 
   function changeArgument(next: string) {
     setArgument(next);
-    if (!fixedArguments && !powerSumArguments && polynomial && valid) write(polynomialSource(values, next, factor?.source));
+    if (!fixedArguments && polynomial && valid) write(polynomialSource(values, next, factor?.source));
   }
 
   function editSource(next: string) {
@@ -171,7 +170,7 @@ function useFunctionPart(config: Config, kind: Kind, index: number, onChange: Pr
     if (!domainValid) return [];
     const scale = factor ? factor.value : 1;
     if (projection) return preview?.argument === argument ? preview.points : [];
-    if (powerSumArguments) return sourceCurrent && preview ? preview.points : [];
+    if (additiveArguments) return sourceCurrent && preview ? preview.points : [];
     if (!polynomial || !valid || scale === null || source !== polynomialSource(values, argument, factor?.source, fixedArguments)) {
       return sourceCurrent && preview ? preview.points : [];
     }
@@ -181,16 +180,18 @@ function useFunctionPart(config: Config, kind: Kind, index: number, onChange: Pr
       const y = value === null ? null : value * scale;
       return [x, y !== null && Math.abs(y) <= 1e12 ? y : null];
     });
-  }, [source, polynomial, coefficients, start, end, preview, factor, projection, powerSumArguments, argument, domainValid, sourceCurrent, valid, fixedArguments]);
-  const firstTerm = values.findIndex(v => v !== 0);
-  const degree = polynomial && valid ? firstTerm < 0 ? 0 : 3 - firstTerm : sourceCurrent ? preview.degree : null;
+  }, [source, polynomial, coefficients, start, end, preview, factor, projection, additiveArguments, argument, domainValid, sourceCurrent, valid, fixedArguments]);
+  const width = additiveArguments?.length ?? 1;
+  const column = additiveArguments?.indexOf(argument) ?? 0;
+  const firstTerm = values.findIndex((v, i) => v !== 0 && i % width === column);
+  const degree = polynomial && valid ? firstTerm < 0 ? 0 : 3 - Math.floor(firstTerm / width) : sourceCurrent ? preview.degree : null;
   const type = degree === null ? 'Аналитическая' : forms[Math.min(degree, 3)];
   const active = Math.max(polynomial ? 3 - form : 0, activeCoefficient);
   const prefix = external ? 'F_{' + (index + 1) + '}(t)' : 'f_{' + (index + 1) + '}^{' + (kind === 'plus' ? '+' : '-') + '}';
   return {
-    source, kind, prefix, form, coefficients, literals, template, factor, projection, powerSumArguments, valid, points, type, argument,
+    source, kind, prefix, form, coefficients, literals, template, factor, projection, additiveArguments, valid, points, type, argument,
     active, values, sliderLimit: limits[active], domain, start, end, domainValid, error, pending, sourceCurrent,
-    argumentsList: powerSumArguments ?? (polynomial && !fixedArguments
+    argumentsList: additiveArguments ?? (polynomial && !fixedArguments
       ? variables.filter(name => !factor?.dependencies.includes(name)) : preview?.dependencies.length ? preview.dependencies : variables),
     fixed: sourceCurrent ? preview.fixed : {},
     changeForm, changeArgument, editCoefficient, editLiteral, editSource, setActiveCoefficient,
@@ -206,27 +207,26 @@ function useFunctionPart(config: Config, kind: Kind, index: number, onChange: Pr
 
 type Part = ReturnType<typeof useFunctionPart>;
 
-function FormulaPart({ part, name, roundCoefficients, fixed }: {
-  part: Part; name: string; roundCoefficients: boolean; fixed?: Record<string, number>;
+function FormulaPart({ part, name, roundCoefficients }: {
+  part: Part; name: string; roundCoefficients: boolean;
 }) {
   const form = part.form;
   const input = part.projection ? 'x' : part.argument;
   const signature = part.kind !== 'factors' && typeof form === 'number' && form > 0 && !part.factor
-    ? argumentListTex(part.powerSumArguments ?? [input]) : '';
+    ? argumentListTex(part.additiveArguments ?? [input]) : '';
   const equation = part.prefix + signature + '=';
   return <div className="formula-part" role="group" aria-label={name} data-part={part.kind}>
     <div className="inline-formula" role="group" aria-label={'Числа в формуле — ' + name}>
       {typeof form === 'number' ? <><span className="polynomial-terms">
         {part.factor && <><MathFormula linkVariables source={equation} /><span className="polynomial-paren">(</span></>}
         <PolynomialFields round={roundCoefficients} stateTime values={part.coefficients} argument={input} degree={form}
-          powerSumArguments={part.powerSumArguments} prefix={part.factor ? undefined : equation}
+          additiveArguments={part.additiveArguments} prefix={part.factor ? undefined : equation}
           onFocus={part.setActiveCoefficient} onBlur={part.finishCoefficient} onChange={part.editCoefficient} />
         {part.factor && <span className="polynomial-paren">)</span>}
       </span>{part.factor && <span className="polynomial-factor"><MathFormula linkVariables source={'\\displaystyle \\cdot ' + part.factor.tex} /></span>}</> : part.template
         ? <><MathFormula linkVariables source={equation} /><InlineExpression node={part.template.editable.tree} values={part.literals} onChange={part.editLiteral} /></>
         : <span className="formula-loading">{part.error ? 'Откройте запись формулы' : 'Подготавливаем формулу…'}</span>}
     </div>
-    <FixedArguments values={fixed} />
     {part.projection && <p className="polynomial-input"><MathFormula linkVariables source={input + '=' + part.projection.tex} /></p>}
   </div>;
 }
@@ -281,7 +281,7 @@ function FormulaPlot({ part, variableName, index }: { part: Part; variableName: 
     }} />
     {!part.domainValid && <p className="editor-error">Начало диапазона должно быть меньше конца, обе границы по модулю до 10⁶.</p>}
     {part.error && <p className="editor-error" role="status">{part.error}</p>}
-    {(part.form === 'formula' || part.projection || part.powerSumArguments) && part.pending && <p className="note" role="status">Обновляем график…</p>}
+    {(part.form === 'formula' || part.projection || part.additiveArguments) && part.pending && <p className="note" role="status">Обновляем график…</p>}
     {invalidPoints > 0 && <p className="note">Пропуски на графике: {invalidPoints}. В этих точках формула не определена или выходит за численный диапазон.</p>}
     {Object.keys(part.fixed).length > 0 && <details className="fixed-values">
       <summary>Значения остальных аргументов для этого графика</summary>
@@ -324,7 +324,7 @@ function FormulaWorkspace({ config, names, factors, external = false, result, st
   useEffect(() => { onDraft(!valid); }, [valid, onDraft]);
   useEffect(() => () => onDraft(false), [onDraft]);
   const variableName = (name: string) => name === 't' ? 'время τ' : name + ' · ' + (name[0] === 'X' ? names[+name.slice(1) - 1] : factors[+name.slice(1) - 1]);
-  const argumentLabel = !sourceEquation && !part.powerSumArguments && typeof part.form === 'number' && part.form > 0
+  const argumentLabel = !sourceEquation && typeof part.form === 'number' && part.form > 0
     ? 'Подставляем в формулу' : 'По горизонтали';
   return <>
     <div className="formula-workspace">
@@ -334,8 +334,7 @@ function FormulaWorkspace({ config, names, factors, external = false, result, st
           <button type="button" aria-pressed={side === 'plus'} onClick={() => setSide('plus')}>Первая часть</button>
           {(!sourceEquation || sourceEquation.has_minus) && <button type="button" aria-pressed={side === 'minus'} onClick={() => setSide('minus')}>Вычитаемая часть</button>}
         </div>
-        <FormulaPart key={side} part={part} name={side === 'plus' ? 'Первая часть' : 'Вычитаемая часть'} roundCoefficients={roundCoefficients}
-          fixed={result.equation_fields[side][index].fixed_arguments} />
+        <FormulaPart key={side} part={part} name={side === 'plus' ? 'Первая часть' : 'Вычитаемая часть'} roundCoefficients={roundCoefficients} />
         <div className="equation-divisor"><span>Нормирование</span> <MathFormula linkVariables source={sourceEquation ? 'X_{' + (index + 1) + '}^{\\max}' : 'S_{' + (index + 1) + '}'} /> = {fmt(config.scales[index], 6)}</div>
       </>}
       <div className="formula-toolbar">
@@ -352,7 +351,7 @@ function FormulaWorkspace({ config, names, factors, external = false, result, st
           {Array.from(new Set([part.argument, ...part.argumentsList])).map(v => <option key={v} value={v}>{variableName(v)}</option>)}
         </select></label>}
         {typeof part.form === 'number' && <label className="coefficient-adjustment">
-          <span>Коэффициент {letters[part.active]}</span>
+          <span>Коэффициент {coefficientName(part.active, part.additiveArguments)}</span>
           <input aria-label="Ползунок выбранного коэффициента" type="range" min={-part.sliderLimit} max={part.sliderLimit}
             step={roundCoefficients ? Math.max(.01, roundCoefficient(sliderStep)) : sliderStep}
             value={Number.isFinite(part.values[part.active]) ? Math.max(-part.sliderLimit, Math.min(part.sliderLimit, part.values[part.active])) : 0}
@@ -373,8 +372,8 @@ function FormulaWorkspace({ config, names, factors, external = false, result, st
     <div className="editor-details">
       <details className="expression-details"><summary>Запись формулы</summary>
         <label className="field">Выражение<input aria-label="Формула в редакторе" maxLength={512} spellCheck={false}
-          value={part.source} onChange={e => part.editSource(e.target.value)} /></label>
-        <p className="note">Степень записывается как <code>**</code>. {sourceEquation ? 'Аргументы должны совпадать со строкой рисунка.' : external ? 'Допустимы время t и константы.' : 'Допустимы X1…X11, F1…F7 и время t.'}</p>
+          value={part.source} readOnly={config.additive_cubics} onChange={e => part.editSource(e.target.value)} /></label>
+        <p className="note">Степень записывается как <code>**</code>. {sourceEquation ? 'Коэффициенты меняются в формуле выше.' : external ? 'Допустимы время t и константы.' : 'Допустимы X1…X11, F1…F7 и время t.'}</p>
       </details>
       <details className="expression-details"><summary>Диапазон графика</summary>
         <div className="editor-range"><span>{part.argument === 't' ? 'τ' : part.argument}</span>

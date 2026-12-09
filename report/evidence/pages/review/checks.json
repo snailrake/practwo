@@ -1,6 +1,10 @@
 {
-  "url": "http://127.0.0.1:8053/pages-dist/",
+  "url": "http://127.0.0.1:8056/pages-dist/",
   "checks": [
+    {
+      "name": "Only the two requested scenarios are visible, with the cubic model active",
+      "passed": true
+    },
     {
       "name": "The combined chart and all 13 source equations open without a separate step",
       "passed": true
@@ -34,15 +38,39 @@
       "passed": true
     },
     {
-      "name": "The X1 minus part shows one set of coefficients and all four arguments in every power",
+      "name": "The X1 minus part has 13 coefficient fields and shows all four arguments in every power",
       "passed": true
     },
     {
-      "name": "All 19 parts in figure (4) have four visible coefficient fields in order",
+      "name": "All 19 parts in figure (4) have 3n + 1 visible fields",
       "passed": true
     },
     {
       "name": "The long X2 cubic follows the figure argument order",
+      "passed": true
+    },
+    {
+      "name": "X2 formulas fit without clipping or overlap at 1366",
+      "passed": true
+    },
+    {
+      "name": "X4 formulas fit without clipping or overlap at 1366",
+      "passed": true
+    },
+    {
+      "name": "X2 formulas fit without clipping or overlap at 390",
+      "passed": true
+    },
+    {
+      "name": "X4 formulas fit without clipping or overlap at 390",
+      "passed": true
+    },
+    {
+      "name": "X2 formulas fit without clipping or overlap at 320",
+      "passed": true
+    },
+    {
+      "name": "X4 formulas fit without clipping or overlap at 320",
       "passed": true
     },
     {
@@ -182,7 +210,11 @@
       "passed": true
     },
     {
-      "name": "Four quarter diagrams use the supplied limits",
+      "name": "Four quarter diagrams share a relative scale and a two-profile legend",
+      "passed": true
+    },
+    {
+      "name": "All unequal limits appear at their actual radii on every chart",
       "passed": true
     },
     {
@@ -194,11 +226,31 @@
       "passed": true
     },
     {
-      "name": "Red limits stay visible for over-limit data",
+      "name": "Only the edited red vertex moves, leaving green vertices outside it on all four diagrams",
       "passed": true
     },
     {
-      "name": "Five-character decimal comma is applied as written",
+      "name": "Measurement limits preserve numeric trajectories, right-hand sides and ODE divisors",
+      "passed": true
+    },
+    {
+      "name": "The green vertex shows its value, limit and percentage",
+      "passed": true
+    },
+    {
+      "name": "The red vertex shows its value, limit and percentage",
+      "passed": true
+    },
+    {
+      "name": "The cubic scenario radar exports a PNG",
+      "passed": true
+    },
+    {
+      "name": "Invalid limit draft keeps the accepted value and names the valid range",
+      "passed": true
+    },
+    {
+      "name": "An outlying limit expands the common range without clipping the profile",
       "passed": true
     },
     {
@@ -206,11 +258,39 @@
       "passed": true
     },
     {
-      "name": "The assignment table is still a separate computed scenario",
+      "name": "The new scenario cannot export the previous result during a switch",
       "passed": true
     },
     {
-      "name": "The original article scenario restores the original product",
+      "name": "The special case loads table expressions, 11 states and its own seven factors",
+      "passed": true
+    },
+    {
+      "name": "The table scenario plots its own values and limits on the same reference scale",
+      "passed": true
+    },
+    {
+      "name": "Close vertices in the table scenario still show their own characteristic",
+      "passed": true
+    },
+    {
+      "name": "The table scenario radar exports a PNG",
+      "passed": true
+    },
+    {
+      "name": "Importing exported data restores the saved independent coefficients and model",
+      "passed": true
+    },
+    {
+      "name": "Reset restores the cubic baseline across the whole model",
+      "passed": true
+    },
+    {
+      "name": "A table export imports back into the table scenario",
+      "passed": true
+    },
+    {
+      "name": "Switching back restores the cubic baseline and its characteristic indices",
       "passed": true
     },
     {

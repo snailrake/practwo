@@ -237,6 +237,15 @@ def polynomial_projection(expression, values=None):
     return None
 
 
+def signed_literal(node):
+    if isinstance(node, ast.Constant):
+        return float(node.value)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.operand, ast.Constant):
+        value = float(node.operand.value)
+        return -value if isinstance(node.op, ast.USub) else value
+    return None
+
+
 def power_sum_polynomial(expression):
     """Read a sum with one coefficient per power and the same arguments in each sum."""
     required = set(expression.dependencies)
@@ -250,19 +259,11 @@ def power_sum_polynomial(expression):
         else:
             yield node
 
-    def literal(node):
-        if isinstance(node, ast.Constant):
-            return float(node.value)
-        if isinstance(node, ast.UnaryOp) and isinstance(node.operand, ast.Constant):
-            value = float(node.operand.value)
-            return -value if isinstance(node.op, ast.USub) else value
-        return None
-
     arguments = None
     coefficients = {}
     for term in addends(expression.tree):
         if isinstance(term, ast.BinOp) and isinstance(term.op, ast.Mult):
-            coefficient = literal(term.left)
+            coefficient = signed_literal(term.left)
             names = []
             powers = set()
             for member in addends(term.right):
@@ -270,9 +271,9 @@ def power_sum_polynomial(expression):
                     names.append(member.id)
                     powers.add(1)
                 elif (isinstance(member, ast.BinOp) and isinstance(member.op, ast.Pow)
-                      and isinstance(member.left, ast.Name) and literal(member.right) in (2, 3)):
+                      and isinstance(member.left, ast.Name) and signed_literal(member.right) in (2, 3)):
                     names.append(member.left.id)
-                    powers.add(int(literal(member.right)))
+                    powers.add(int(signed_literal(member.right)))
                 else:
                     return None
             if len(powers) != 1 or len(names) != len(required) or set(names) != required:
@@ -281,7 +282,7 @@ def power_sum_polynomial(expression):
             if arguments is None:
                 arguments = names
         else:
-            coefficient = literal(term)
+            coefficient = signed_literal(term)
             power = 0
         if coefficient is None or power in coefficients:
             return None
@@ -291,7 +292,53 @@ def power_sum_polynomial(expression):
     return {'arguments': arguments, 'coefficients': [coefficients.get(power, 0.) for power in (3, 2, 1, 0)]}
 
 
-def equation_fields(expression, values=None):
+def additive_cubic_coefficients(expression, arguments):
+    """Read a sum of independent monomials without evaluating or fitting the function."""
+    indices = {name: i for i, name in enumerate(arguments)}
+    count = len(arguments)
+    if not expression.dependencies or set(expression.dependencies) != indices.keys():
+        return None
+
+    def terms(node, sign=1):
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub)):
+            yield from terms(node.left, sign)
+            yield from terms(node.right, -sign if isinstance(node.op, ast.Sub) else sign)
+        elif isinstance(node, ast.UnaryOp):
+            yield from terms(node.operand, -sign if isinstance(node.op, ast.USub) else sign)
+        else:
+            yield node, sign
+
+    coefficients = {}
+    for node, sign in terms(expression.tree):
+        value = signed_literal(node)
+        slot = 3 * count
+        if value is None:
+            value = 1.
+            if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mult):
+                value, node = signed_literal(node.left), node.right
+                if value is None:
+                    return None
+            power = 1
+            if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
+                exponent = signed_literal(node.right)
+                if exponent not in (1, 2, 3):
+                    return None
+                power, node = int(exponent), node.left
+            if not isinstance(node, ast.Name) or node.id not in indices:
+                return None
+            slot = (3-power) * count + indices[node.id]
+        if slot in coefficients:
+            return None
+        coefficients[slot] = sign * value
+    return [coefficients.get(i, 0.) for i in range(3 * count + 1)]
+
+
+def equation_fields(expression, values=None, additive_arguments=None):
+    if additive_arguments:
+        return {'source': expression.source, 'tex': expression_tex(expression),
+                'argument': additive_arguments[0], 'additive_arguments': additive_arguments,
+                'coefficients': additive_cubic_coefficients(expression, additive_arguments),
+                'projection': None, 'multiplier': None, 'editable': None}
     powers = power_sum_polynomial(expression)
     factor = polynomial_factor(expression) if not powers else None
     projection = polynomial_projection(expression, values) if not (powers or factor) else None

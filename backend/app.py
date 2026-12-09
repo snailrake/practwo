@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .defaults import preset_payload
 from .expressions import ModelError
-from .model import SimulationConfig, random_scenario, simulate
+from .model import SimulationConfig, prepare_scenario, random_scenario, simulate
 from .verification import verify
 from .preview import PreviewConfig, preview
 
@@ -39,6 +39,11 @@ def calculate(operation, *args):
 @app.post("/api/simulate")
 def simulate_endpoint(config: SimulationConfig):
     return calculate(simulate, config)
+
+
+@app.post("/api/prepare-scenario")
+def prepare_scenario_endpoint(config: SimulationConfig):
+    return calculate(prepare_scenario, config)
 
 
 @app.get("/api/random-scenario")

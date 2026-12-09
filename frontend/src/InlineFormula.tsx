@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from 'react';
-import { fmt } from './Charts';
 import { MathFormula } from './Math';
 import { coefficientText, roundCoefficient } from './polynomial';
 
@@ -15,13 +14,12 @@ export const variableTex = (name: string, stateTime = false) => name === 't' ? '
 
 export const argumentListTex = (args: string[]) => '(' + args.map(name => variableTex(name, true)).join(',\\allowbreak ') + ')';
 
-export function FixedArguments({ values }: { values?: Record<string, number> }) {
-  if (!values) return null;
-  return <div className="fixed-arguments">
-    <span>Фиксированы в этой части</span>
-    {Object.entries(values).map(([name, value]) => <MathFormula key={name} linkVariables
-      source={variableTex(name) + '(0)=' + fmt(value, 6).replace(',', '{,}')} />)}
-  </div>;
+const letters = ['a', 'b', 'c', 'd'];
+
+export function coefficientName(index: number, args?: string[]) {
+  const size = args?.length ?? 1;
+  const letter = letters[Math.floor(index / size)];
+  return size > 1 && index < 3 * size ? letter + ' при ' + args?.[index % size] : letter;
 }
 
 function NumberSlot({ label, value, onChange, onFocus, onBlur, symbol, round = false }: {
@@ -45,25 +43,38 @@ function NumberSlot({ label, value, onChange, onFocus, onBlur, symbol, round = f
   </label>;
 }
 
-export function PolynomialFields({ values, argument, degree, prefix, onChange, onFocus, onBlur, round, stateTime, powerSumArguments }: {
+export function PolynomialFields({ values, argument, degree, prefix, onChange, onFocus, onBlur, round, stateTime, additiveArguments }: {
   values: string[]; argument: string; degree: number; prefix?: string;
   onChange: (index: number, text: string) => void; onFocus?: (index: number) => void;
-  onBlur?: (index: number) => void; round?: boolean; stateTime?: boolean; powerSumArguments?: string[];
+  onBlur?: (index: number) => void; round?: boolean; stateTime?: boolean; additiveArguments?: string[];
 }) {
-  const letters = ['a', 'b', 'c', 'd'];
-  return <>{powerSumArguments && prefix && <span className="polynomial-signature"><MathFormula linkVariables source={prefix} /></span>}
-  {values.slice(3 - degree).map((value, offset) => {
+  const size = additiveArguments?.length ?? 1;
+  const slot = (index: number) => <NumberSlot round={round} label={'Коэффициент ' + coefficientName(index, additiveArguments)}
+    symbol={letters[Math.floor(index / size)]} value={values[index]} onChange={text => onChange(index, text)}
+    onFocus={() => onFocus?.(index)} onBlur={() => onBlur?.(index)} />;
+  const term = (name: string, power: number) =>
+    '{' + (name === 't' ? 't' : variableTex(name, stateTime)) + '}' + (power > 1 ? '^{' + power + '}' : '');
+
+  if (additiveArguments && size > 1) return <span className="additive-polynomial">
+    {prefix && <span className="polynomial-signature"><MathFormula linkVariables source={prefix} /></span>}
+    {[3, 2, 1].map((power, row) => <span key={power} className="polynomial-degree" data-degree={power}>
+      {additiveArguments.map((name, j) => <span className="polynomial-term" key={name}>
+        {(row > 0 || j > 0) && <span className="math-operator">+</span>}
+        {slot(row * size + j)}
+        <MathFormula linkVariables source={term(name, power)} />
+      </span>)}
+      {power === 1 && <span className="polynomial-term"><span className="math-operator">+</span>{slot(3 * size)}</span>}
+    </span>)}
+  </span>;
+
+  return <>{values.slice(3 - degree).map((_, offset) => {
     const index = 3 - degree + offset;
     const power = 3 - index;
-    const withPower = (name: string) =>
-      '{' + (name === 't' ? 't' : variableTex(name, stateTime)) + '}' + (power > 1 ? '^{' + power + '}' : '');
-    const basis = powerSumArguments ? '(' + powerSumArguments.map(withPower).join('+\\allowbreak ') + ')' : withPower(argument);
-    return <span className={powerSumArguments && power ? 'polynomial-term power-sum-term' : 'polynomial-term'} key={index}>
-      {offset === 0 && prefix && !powerSumArguments && <MathFormula linkVariables source={prefix} />}
+    return <span className="polynomial-term" key={index}>
+      {offset === 0 && prefix && <MathFormula linkVariables source={prefix} />}
       {offset > 0 && <span className="math-operator">+</span>}
-      <NumberSlot round={round} label={'Коэффициент ' + letters[index]} symbol={letters[index]} value={value}
-        onChange={text => onChange(index, text)} onFocus={() => onFocus?.(index)} onBlur={() => onBlur?.(index)} />
-      {power > 0 && <MathFormula linkVariables source={basis} />}
+      {slot(index)}
+      {power > 0 && <MathFormula linkVariables source={term(argument, power)} />}
     </span>;
   })}</>;
 }

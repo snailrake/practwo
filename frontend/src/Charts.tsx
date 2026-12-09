@@ -17,7 +17,6 @@ export const fmt = (x: number, digits = 4) => {
 const mono = 'Consolas, "Courier New", monospace';
 const profileColors = ['#245e55', '#b34429', '#4169b1', '#773d8a', '#956600', '#0b748b',
   '#a32763', '#557219', '#394658', '#aa5819', '#383284'];
-const radarLimitColor = '#b6373b';
 
 export function chartSymbol(prefix: string, index: number) {
   return prefix + String(index + 1).replace(/\d/g, digit => '₀₁₂₃₄₅₆₇₈₉'[Number(digit)]);
@@ -100,42 +99,6 @@ export function lineOption(r: Result, index: number, cursor?: number, comparison
     },
     series,
   } satisfies EChartsCoreOption;
-}
-
-export function QuarterRadars({ r }: { r: Result }) {
-  if (r.quarters.some(q => r.profile_indices.some(i => q.values[i] < 0))) return <p className="warning">Лепестковые диаграммы не строятся для отрицательных характеристик. Значения сохранены в таблице и временных графиках без обрезания.</p>;
-  const limits = r.profile_indices.map(i => r.radar_scales[i]);
-  return <div className="radar-grid">{r.quarters.map((q, i) => {
-    const moment = (r.source_equations ? 't' : 'τ') + ' = ' + fmt(q.t, 3);
-    const outside = r.profile_indices.filter(j => q.values[j] > r.radar_scales[j]);
-    const option: EChartsCoreOption = {
-      tooltip: { trigger: 'item', confine: true, renderMode: 'richText',
-        formatter: () => ['Значения в момент ' + moment, ...r.profile_indices.map(j =>
-          chartSymbol('X', j) + ' · ' + fmt(q.values[j], 5) + ' / ' + fmt(r.radar_scales[j], 5))].join('\n') },
-      radar: {
-        radius: '66%', center: ['50%', '50%'], splitNumber: 4,
-        indicator: r.profile_indices.map(j => ({ name: '{variable|' + chartSymbol('X', j) + '}\n{limit|' + fmt(r.radar_scales[j], 5) + '}',
-          min: 0, max: r.radar_scales[j] })),
-        axisNameGap: 9,
-        axisName: { rich: { variable: { color: '#252b2a', fontSize: 12, lineHeight: 17, fontWeight: 600 },
-          limit: { color: radarLimitColor, fontSize: 11, lineHeight: 15 } } },
-        splitArea: { show: false }, splitLine: { lineStyle: { color: '#d9dfde' } },
-        axisLine: { lineStyle: { color: '#e0e5e4' } },
-      },
-      series: [
-        { id: 'quarter-' + i, type: 'radar', z: 2, symbol: 'circle', symbolSize: 4,
-          lineStyle: { color: '#245e55', width: 2.2 }, itemStyle: { color: '#245e55' },
-          areaStyle: { color: '#245e55', opacity: .08 },
-          data: [{ name: moment, value: r.profile_indices.map(j => Math.min(q.values[j], r.radar_scales[j])) }] },
-        { id: 'limits', type: 'radar', z: 3, silent: true, symbol: 'none', tooltip: { show: false },
-          lineStyle: { color: radarLimitColor, width: 1.6 }, data: [{ name: 'Пределы шкал', value: limits }] },
-      ],
-    };
-    return <div className="radar-cell" key={q.t}><h3>Четверть {i + 1} <span>{moment}</span></h3>
-      <Chart label={'Лепестковая диаграмма четверти ' + (i + 1)} height={300} option={option} />
-      {!!outside.length && <p className="radar-overflow">За пределом шкалы: {outside.map(j => chartSymbol('X', j)).join(', ')}. Точные значения в таблице.</p>}
-    </div>;
-  })}</div>;
 }
 
 export type ProfileLine = { index: number; reference: boolean };

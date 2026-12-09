@@ -1,5 +1,5 @@
 {
-  "url": "http://127.0.0.1:8053/pages-dist/",
+  "url": "http://127.0.0.1:8056/pages-dist/",
   "checks": [
     {
       "name": "The initial solve recovers after an interrupted package request",
@@ -7,6 +7,10 @@
     },
     {
       "name": "All results starts with the combined plot",
+      "passed": true
+    },
+    {
+      "name": "Exactly two scenarios, with cubic dependencies selected on load",
       "passed": true
     },
     {
@@ -30,23 +34,43 @@
       "passed": true
     },
     {
+      "name": "One independent coefficient changes only its term in browser Python",
+      "passed": true
+    },
+    {
+      "name": "Switching to the table loads its own complete configuration",
+      "passed": true
+    },
+    {
       "name": "Static site starts a real Python computation",
       "passed": true
     },
     {
-      "name": "Scenario 1 matches native Python on the full grid",
+      "name": "Table dataset 1 matches native Python on the full grid",
       "passed": true
     },
     {
-      "name": "Scenario 2 matches native Python on the full grid",
+      "name": "Table dataset 2 matches native Python on the full grid",
       "passed": true
     },
     {
-      "name": "Scenario 3 matches native Python on the full grid",
+      "name": "Table dataset 3 matches native Python on the full grid",
       "passed": true
     },
     {
-      "name": "Scenario 4 matches native Python on the full grid",
+      "name": "Table dataset 4 matches native Python on the full grid",
+      "passed": true
+    },
+    {
+      "name": "The cubic experiment can be exported and imported in the static build",
+      "passed": true
+    },
+    {
+      "name": "Reset restores the entire cubic scenario in the static build",
+      "passed": true
+    },
+    {
+      "name": "The table scenario is restored exactly after switching back",
       "passed": true
     },
     {
@@ -90,47 +114,47 @@
       "passed": true
     },
     {
-      "name": "Published docx is exactly the final report",
+      "name": "Pages build docx is exactly the final report",
       "passed": true
     },
     {
-      "name": "Published pdf is exactly the final report",
+      "name": "Pages build pdf is exactly the final report",
       "passed": true
     },
     {
-      "name": "Published Python source matches repository: __init__.py",
+      "name": "Python source packaged for Pages matches repository: __init__.py",
       "passed": true
     },
     {
-      "name": "Published Python source matches repository: defaults.py",
+      "name": "Python source packaged for Pages matches repository: defaults.py",
       "passed": true
     },
     {
-      "name": "Published Python source matches repository: expressions.py",
+      "name": "Python source packaged for Pages matches repository: expressions.py",
       "passed": true
     },
     {
-      "name": "Published Python source matches repository: notation.py",
+      "name": "Python source packaged for Pages matches repository: notation.py",
       "passed": true
     },
     {
-      "name": "Published Python source matches repository: model.py",
+      "name": "Python source packaged for Pages matches repository: model.py",
       "passed": true
     },
     {
-      "name": "Published Python source matches repository: verification.py",
+      "name": "Python source packaged for Pages matches repository: verification.py",
       "passed": true
     },
     {
-      "name": "Published Python source matches repository: preview.py",
+      "name": "Python source packaged for Pages matches repository: preview.py",
       "passed": true
     },
     {
-      "name": "Published Python source matches repository: browser.py",
+      "name": "Python source packaged for Pages matches repository: browser.py",
       "passed": true
     },
     {
-      "name": "Published Python source matches repository: system4.json",
+      "name": "Python source packaged for Pages matches repository: system4.json",
       "passed": true
     },
     {
@@ -174,6 +198,6 @@
     "platform": "emscripten",
     "engine": "WebAssembly"
   },
-  "load_ms": 20643.4208,
+  "load_ms": 24816.871600000002,
   "max_scaled_difference": 1.8554545494496828e-16
 }

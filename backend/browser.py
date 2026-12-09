@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 from .defaults import preset_payload
 from .expressions import ModelError
-from .model import SimulationConfig, random_scenario, simulate
+from .model import SimulationConfig, prepare_scenario, random_scenario, simulate
 from .verification import verify
 from .preview import PreviewConfig, preview
 
@@ -29,6 +29,8 @@ def dispatch(operation: str, payload: str = '{}') -> str:
         elif operation in {'simulate', 'verify'}:
             config = SimulationConfig(**json.loads(payload))
             result = simulate(config) if operation == 'simulate' else verify(config)
+        elif operation == 'prepare-scenario':
+            result = prepare_scenario(SimulationConfig(**json.loads(payload)))
         else:
             raise ModelError('Неизвестная операция расчёта')
         return json.dumps({'ok': True, 'result': result}, ensure_ascii=False, allow_nan=False)

@@ -45,18 +45,25 @@ def figures(results, verification):
         ax.set_title(f'F{i+1}  {base["factor_names"][i]}', fontsize=9, loc='left')
         ax.grid(alpha=.6); ax.set_xlabel('t'); ax.set_ylabel('Отн. ед.')
     save(fig, 'system4-factors.png')
-    angles = np.linspace(0, 2*np.pi, 11, endpoint=False)
+    limits = np.array([base['radar_scales'][i] for i in indices])
+    values = np.array([[q['values'][i] for i in indices] for q in base['quarters']])
+    maximum = max(1.5, limits.max(), values.max())
+    ticks = np.linspace(0, maximum, 6)[1:]
+    angles = np.linspace(0, 2*np.pi, len(indices), endpoint=False)
     closed_angles = np.r_[angles, angles[0]]
     fig, axes = plt.subplots(2, 2, figsize=(7.2, 7.6), subplot_kw={'projection': 'polar'}, layout='constrained')
     for j, (ax, q) in enumerate(zip(axes.flat, base['quarters'])):
         ax.set_theta_offset(np.pi/2); ax.set_theta_direction(1)
-        v = [q['normalized'][i] for i in indices]
-        ax.plot(closed_angles, v+[v[0]], color='#365953', lw=2)
-        ax.fill(closed_angles, v+[v[0]], color='#365953', alpha=.14)
-        ax.plot(closed_angles, np.ones_like(closed_angles), color='#b84045', lw=1.35)
-        ax.set_xticks(angles, [f'X{i+1}\nR={base["radar_scales"][i]:g}' for i in indices], fontsize=7)
-        ax.set_ylim(0, 1); ax.set_yticks([.25, .5, .75, 1], ['0,25', '0,50', '0,75', '1,00'], fontsize=7)
+        v = np.r_[values[j], values[j, 0]]
+        ax.plot(closed_angles, v, color='#245e55', lw=2, label='Расчётные значения')
+        ax.fill(closed_angles, v, color='#245e55', alpha=.12)
+        ax.plot(closed_angles, np.r_[limits, limits[0]], color='#b6373b', lw=1.35, label='Предельные значения')
+        ax.set_xticks(angles, [f'X{i+1}' for i in indices], fontsize=9)
+        ax.set_ylim(0, maximum)
+        ax.set_yticks(ticks, [f'{value:g}'.replace('.', ',') for value in ticks], fontsize=7)
         ax.set_title(f'Четверть {j+1}   t = {q["t"]:.2f}', fontsize=11, pad=22)
+    handles, names = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, names, loc='outside lower center', ncol=2, frameon=False, fontsize=9)
     save(fig, 'system4-radar-four.png')
     fig, axes = plt.subplots(2, 2, figsize=(7.2, 5.15), layout='constrained')
     for ax, i in zip(axes.flat, [3, 5, 9, 11]):

@@ -125,11 +125,279 @@
       "passed": true
     },
     {
-      "name": "All 19 cubic coefficient rows match the integrated model",
+      "name": "All independent coefficient rows are present",
       "passed": true
     },
     {
-      "name": "All 19 cubic argument lists match the integrated model",
+      "name": "plus X1 has the integrated arguments and 3n + 1 coefficients",
+      "passed": true
+    },
+    {
+      "name": "plus X1 row for F1 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "minus X1 has the integrated arguments and 3n + 1 coefficients",
+      "passed": true
+    },
+    {
+      "name": "minus X1 row for X10 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "minus X1 row for X11 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "minus X1 row for F3 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "minus X1 row for F4 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X2 has the integrated arguments and 3n + 1 coefficients",
+      "passed": true
+    },
+    {
+      "name": "plus X2 row for X3 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X2 row for X7 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X2 row for X8 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X2 row for X9 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X2 row for F1 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "minus X2 has the integrated arguments and 3n + 1 coefficients",
+      "passed": true
+    },
+    {
+      "name": "minus X2 row for X10 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "minus X2 row for X11 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X3 has the integrated arguments and 3n + 1 coefficients",
+      "passed": true
+    },
+    {
+      "name": "plus X3 row for X1 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X3 row for F1 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X3 row for F3 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X3 row for F4 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X4 has the integrated arguments and 3n + 1 coefficients",
+      "passed": true
+    },
+    {
+      "name": "plus X4 row for X1 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "minus X4 has the integrated arguments and 3n + 1 coefficients",
+      "passed": true
+    },
+    {
+      "name": "minus X4 row for F1 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "minus X4 row for F3 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "minus X4 row for F4 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X5 has the integrated arguments and 3n + 1 coefficients",
+      "passed": true
+    },
+    {
+      "name": "plus X5 row for X1 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X5 row for F2 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X6 has the integrated arguments and 3n + 1 coefficients",
+      "passed": true
+    },
+    {
+      "name": "plus X6 row for F5 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X6 row for F6 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "minus X6 has the integrated arguments and 3n + 1 coefficients",
+      "passed": true
+    },
+    {
+      "name": "minus X6 row for X4 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "minus X6 row for X11 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "minus X6 row for X12 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "minus X6 row for F7 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X7 has the integrated arguments and 3n + 1 coefficients",
+      "passed": true
+    },
+    {
+      "name": "plus X7 row for X5 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X7 row for X6 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X7 row for X13 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X8 has the integrated arguments and 3n + 1 coefficients",
+      "passed": true
+    },
+    {
+      "name": "plus X8 row for X5 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X8 row for X6 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X8 row for X11 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X8 row for X13 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X9 has the integrated arguments and 3n + 1 coefficients",
+      "passed": true
+    },
+    {
+      "name": "plus X9 row for X3 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "minus X9 has the integrated arguments and 3n + 1 coefficients",
+      "passed": true
+    },
+    {
+      "name": "minus X9 row for X10 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "minus X9 row for X11 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X10 has the integrated arguments and 3n + 1 coefficients",
+      "passed": true
+    },
+    {
+      "name": "plus X10 row for X3 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X10 row for X9 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X11 has the integrated arguments and 3n + 1 coefficients",
+      "passed": true
+    },
+    {
+      "name": "plus X11 row for X3 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X11 row for F6 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X12 has the integrated arguments and 3n + 1 coefficients",
+      "passed": true
+    },
+    {
+      "name": "plus X12 row for X11 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X12 row for F6 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X12 row for F7 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "minus X12 has the integrated arguments and 3n + 1 coefficients",
+      "passed": true
+    },
+    {
+      "name": "minus X12 row for F5 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X13 has the integrated arguments and 3n + 1 coefficients",
+      "passed": true
+    },
+    {
+      "name": "plus X13 row for X3 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X13 row for F6 matches the integrated model",
+      "passed": true
+    },
+    {
+      "name": "plus X13 row for F8 matches the integrated model",
       "passed": true
     },
     {
@@ -169,16 +437,16 @@
       "passed": true
     }
   ],
-  "pages": 38,
+  "pages": 39,
   "passed": true,
   "files": {
     "Практическая_работа_2_Химический_выброс.docx": {
-      "bytes": 1535280,
-      "sha256": "795726d1b68823c63cbc7a623a09e15563bcbf1b2ae277de1a2c743de62e569e"
+      "bytes": 1616869,
+      "sha256": "ae3283642e8532ce8610cea1958344c0ca6b1fba95bdc55bb5f4fb6fbe27e446"
     },
     "Практическая_работа_2_Химический_выброс.pdf": {
-      "bytes": 1797805,
-      "sha256": "d02e10bd1455f34fcd3ae0449e162676c683993856472617f5fc4a8ddb9686de"
+      "bytes": 1872132,
+      "sha256": "20606ce836e7252c0a1710a5d202fb3fc530ad82c7b5591abf16099f4445377e"
     }
   },
   "visual_review": "Each final rendered page separately reviewed; no clipping or detached captions accepted."
