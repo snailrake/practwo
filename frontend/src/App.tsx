@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
 import { Chart, DependencyGraph, fmt, lineOption, short } from './Charts';
-import { MathFormula } from './Math';
+import { MathFormula, SourceEquation } from './Math';
 import type { Config, Result, Verification } from './types';
 import { browserPython, call, onRuntimeProgress, reportURL } from './compute';
 import { FunctionEditor } from './FunctionEditor';
@@ -372,23 +372,31 @@ export function App() {
           {tab === 3 && <>
             <section className="quarter-radars">
               <h2>Четыре снимка расчёта</h2>
+              <RadarLimits key={scenarioVersion} r={result} limits={radarLimits} names={labels}
+                onChange={limits => update('radar_limits', limits)} />
               <QuarterRadars r={result} limits={radarLimits} />
             </section>
             <section><h2>Численные значения срезов</h2><div className="table-scroll"><table><thead><tr><th>Характеристика</th>{snapshots.map(q => <th key={q.t}>{timeSymbol} = {fmt(q.t, 3)}</th>)}{comparison && <><th>Эталон, {timeSymbol} = {fmt(comparison.config.t_end)}</th><th>Разность</th></>}</tr></thead><tbody>{result.profile_indices.map(i => <tr key={i}><th scope="row">{symbol('X', i)} {labels[i]}</th>{snapshots.map(q => <td key={q.t}>{fmt(q.values?.[i], 6)}</td>)}{comparison && <><td>{fmt(comparison.y.at(-1)![i], 6)}</td><td>{fmt(result.y.at(-1)![i] - comparison.y.at(-1)![i], 6)}</td></>}</tr>)}</tbody></table></div></section>
-            <RadarLimits key={scenarioVersion} r={result} limits={radarLimits} names={labels}
-              onChange={limits => update('radar_limits', limits)} />
           </>}
           {tab === 1 && <>
             <FunctionEditor key={'model-' + scenarioVersion} config={config} names={names} factors={factorNames}
               result={result} status={resultStatus} roundCoefficients={roundCoefficients}
               onChange={array} onDraft={setDraftPending} onReset={resetEditor} />
-            <details className="plain-details all-equations"><summary>Все уравнения</summary><section><h2>Система уравнений</h2><MathFormula block source={isSystem4 ? '\\frac{dX_i(t)}{dt}=\\frac{f_i^+-f_i^-}{X_i^{\\max}},\\qquad X_i(0)=X_i^0' : '\\frac{dX_i}{d\\tau}=\\frac{f_i^+-f_i^-}{S_i},\\qquad X_i(0)=X_i^0'} /><p className="section-note">{dirty || draftPending ? 'Математическая запись показывает предыдущий расчёт.' : 'Формулы ниже соответствуют выполненному расчёту.'} {isSystem4 ? 'Коэффициенты редактируются в математической записи.' : 'Изменения в полях автоматически запускают новый расчёт.'}</p>
+            <details className="plain-details all-equations">
+              <summary>Все уравнения</summary>
+              <section><h2>Система уравнений</h2>
+              <MathFormula block wrap source={(isSystem4 ? '\\frac{dX_i(t)}{dt}=\\frac{f_i^+-f_i^-}{X_i^{\\max}}' : '\\frac{dX_i}{d\\tau}=\\frac{f_i^+-f_i^-}{S_i}') + ',\\allowbreak\\quad X_i(0)=X_i^0'} />
+              <p className="section-note">{dirty || draftPending ? 'Математическая запись показывает предыдущий расчёт.' : 'Формулы ниже соответствуют выполненному расчёту.'} {isSystem4 ? 'Коэффициенты редактируются в математической записи.' : 'Изменения в полях автоматически запускают новый расчёт.'}</p>
               <details className="plain-details"><summary>Синтаксис формул и исходные допущения</summary>
                 <p>В выражениях доступны X1…X{names.length}, F1…F{factorNames.length}, t и константы pi, e. Операции + − * / ** и функции sqrt, exp, log, sin, cos, tanh, abs, min, max. Для внешних факторов допустимы только время и константы.</p>
                 <p>{isSystem4 ? 'У каждого аргумента три коэффициента при степенях, свободный член один на всю часть.' : 'Здесь используются формулы таблицы 1 и её нумерация.'}</p>
                 <p>Вычитаемая часть берётся со знаком коэффициента из источника. Вычитание отрицательного значения увеличивает производную.</p>
               </details>
-              <div className="equation-list">{names.map((n, i) => <div className="equation" key={n}><h3>{symbol('X', i)} {n} <span><MathFormula linkVariables source={divisorTex(i, isSystem4)} /> = {fmt(result.config.scales[i], 6)}</span></h3><MathFormula block linkVariables source={result.source_equations?.[i].tex ?? result.equations_tex[i]} />
+              <div className="equation-list">{names.map((n, i) => <div className="equation" key={n}>
+                <h3><span>{symbol('X', i)} {n}</span><span className="equation-scale"><MathFormula linkVariables source={divisorTex(i, isSystem4)} /> = {fmt(result.config.scales[i], 6)}</span></h3>
+                {result.source_equations
+                  ? <SourceEquation source={result.source_equations[i].tex} />
+                  : <MathFormula block wrap linkVariables source={result.equations_tex[i]} />}
                 <label className="formula-input"><span>f⁺ =</span><input aria-label={'Функция плюс X' + (i + 1)} maxLength={512} spellCheck={false} readOnly={isSystem4} value={config.plus[i]} onChange={e => array('plus', i, e.target.value)} /></label>
                 {(!result.source_equations || result.source_equations[i].has_minus) && <label className="formula-input"><span>f⁻ =</span><input aria-label={'Функция минус X' + (i + 1)} maxLength={512} spellCheck={false} readOnly={isSystem4} value={config.minus[i]} onChange={e => array('minus', i, e.target.value)} /></label>}
               </div>)}</div>

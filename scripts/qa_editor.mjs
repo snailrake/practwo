@@ -89,7 +89,7 @@ try {
   await selectPart('minus');
   const detailedArgument = page.getByLabel('По горизонтали', { exact: true });
   await page.waitForFunction(() => document.querySelector('[aria-label="По горизонтали"]')?.value === 'F1');
-  const aForF4 = coefficient('a при F4');
+  const aForF4 = coefficient('a₃ при F4');
   await aForF4.waitFor();
   await detailedArgument.selectOption('F4');
   check('Changing the function slice leaves the integrated model intact',

@@ -92,13 +92,13 @@ function StateCalculation({ result, index }: { result: Result; index: number }) 
     </div>
     <div className="calculation-equations">
       {[positive, negative].map((part, i) => part && <div key={i}>
-        {part.substitution && <div className="calculation-argument"><MathFormula block source={part.substitution} /></div>}
+        {part.substitution && <div className="calculation-argument"><MathFormula block wrap source={part.substitution} /></div>}
         <MathFormula block wrap source={part.formula} />
       </div>)}
     </div>
     <div className="calculation-slope">
       <span className="calculation-label">Начальный наклон графика</span>
-      <MathFormula block source={'\\left.\\frac{d' + symbol + '}{d' + time + '}\\right|_{' + time + '=0}'
+      <MathFormula block wrap source={'\\left.\\frac{d' + symbol + '}{d' + time + '}\\right|_{' + time + '=0}'
         + approx + '\\frac{' + numerator + '}{' + scale + '}' + approx + numberTex(result.derivatives[0][index], 6)} />
     </div>
   </>;
@@ -116,7 +116,7 @@ export function CalculationDetails({ result, index, status, factor = false }: Pr
     {open && (status === 'current' ? <div className="calculation-example">
       <div className="calculation-label">Подстановка при <MathFormula source={time + '=0'} /></div>
       {factor ? <div className="calculation-equations">
-        <MathFormula block source={evaluationTex(symbol + '(0)', substitute(result.factors_tex[index], result), numberTex(points[0][index], 6))} />
+        <MathFormula block wrap source={evaluationTex(symbol + '(0)', substitute(result.factors_tex[index], result), numberTex(points[0][index], 6))} />
       </div> : <StateCalculation result={result} index={index} />}
       <div className="calculation-values calculation-points">
         <span className="calculation-label">На графике</span>

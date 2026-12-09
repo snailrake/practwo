@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { AllProfiles, fmt, ProfileLegend, type ProfileLine } from './Charts';
+import { AllProfiles, chartSymbol, fmt, ProfileLegend, type ProfileLine } from './Charts';
 import type { Result, ResultStatus } from './types';
 
 type Props = {
@@ -11,6 +11,7 @@ type Dock = { active: boolean; room: boolean; desktop: boolean; left: number; to
 const messages: Record<ResultStatus, string> = {
   current: '', pending: 'Пересчитываем…', draft: 'Допишите коэффициент', error: 'Проверьте параметры',
 };
+const previewHeight = 264;
 
 export function OverviewChart({ r, cursor, comparison, activeIndex, status, sidebar, sidebarEnd }: Props) {
   const anchor = useRef<HTMLDivElement>(null);
@@ -40,7 +41,7 @@ export function OverviewChart({ r, cursor, comparison, activeIndex, status, side
       const top = Math.max(16, Math.ceil(end!.getBoundingClientRect().bottom + 16));
       const desktop = window.matchMedia('(min-width: 801px)').matches;
       const active = chart.bottom <= 16 && form.top < innerHeight - 60 && form.bottom > 60;
-      const room = desktop && top + 300 <= innerHeight - 16;
+      const room = desktop && top + previewHeight <= innerHeight - 16;
       const next: Dock = {
         active, desktop, room, left: Math.round(column.left),
         top: active && room ? top : 16, width: Math.round(column.width - padding - 1),
@@ -107,18 +108,19 @@ export function OverviewChart({ r, cursor, comparison, activeIndex, status, side
   }
 
   const mini = dock.active && dock.room && !hidden;
+  const showInSidebar = dock.desktop && dock.room;
   const location = { left: dock.left, top: dock.top, width: dock.width };
   const focused = solo?.index ?? activeIndex;
   const lastValues = (solo?.reference && comparison ? comparison : r).y.at(-1)!;
-  const caption = focused === null ? 'Все 11 характеристик' : 'X' + (focused + 1) + ' · ' + r.state_names[focused];
-  const value = focused === null ? 'Общий результат' : 'X' + (focused + 1) + '(' + fmt(r.config.t_end) + ') = ' + fmt(lastValues[focused], 5);
+  const caption = focused === null ? 'Все 11 характеристик' : chartSymbol('X', focused) + ' · ' + r.state_names[focused];
+  const value = focused === null ? 'Общий результат' : chartSymbol('X', focused) + '(' + fmt(r.config.t_end) + ') = ' + fmt(lastValues[focused], 5);
   const state = messages[status] || value;
 
   return <>
     <div className="overview-chart-anchor" ref={anchor}>
       <div className="overview-chart-space">
         {!expanded && <div className={mini ? 'overview-chart overview-mini' : 'overview-chart'}
-          style={mini ? location : undefined} data-current={status === 'current'} data-active-state={focused === null ? '' : 'X' + (focused + 1)}>
+          style={mini ? { ...location, height: previewHeight } : undefined} data-current={status === 'current'} data-active-state={focused === null ? '' : 'X' + (focused + 1)}>
           {mini && <div className="overview-mini-heading"><h3 title={caption}>{caption}</h3><p title={state}>{state}</p></div>}
           <div className="overview-chart-frame"><AllProfiles r={r} cursor={cursor} comparison={comparison}
             compact={mini} activeIndex={mini ? activeIndex : null} hidden={hiddenProfiles}
@@ -131,12 +133,14 @@ export function OverviewChart({ r, cursor, comparison, activeIndex, status, side
       </div>
       <ProfileLegend r={r} hidden={hiddenProfiles} toggle={toggleProfile} solo={solo} />
     </div>
-    {dock.active && !mini && !expanded && <button type="button" ref={showButton}
-      className={dock.desktop && dock.room ? 'overview-show overview-show-sidebar' : 'overview-show'}
-      style={dock.desktop && dock.room ? { left: dock.left, top: dock.top } : undefined}
-      onClick={() => dock.room && hidden ? setHidden(false) : open()}>
-      {hidden && dock.room ? 'Показать график' : 'График ↗'}
-    </button>}
+    {dock.active && !mini && !expanded && <div
+      className={showInSidebar ? 'overview-show-sidebar' : 'overview-show-toolbar'}
+      style={showInSidebar ? { left: dock.left, top: dock.top } : undefined}>
+      <button type="button" className="overview-show" ref={showButton}
+        onClick={() => dock.room && hidden ? setHidden(false) : open()}>
+        {hidden && dock.room ? 'Показать график' : 'График ↗'}
+      </button>
+    </div>}
     {expanded && createPortal(<dialog ref={dialog} className="overview-dialog" aria-labelledby="overview-dialog-title"
       onCancel={event => { event.preventDefault(); setExpanded(false); }}>
       <div className="overview-dialog-heading"><div><h2 id="overview-dialog-title">Временные зависимости</h2><p>{caption}</p></div>

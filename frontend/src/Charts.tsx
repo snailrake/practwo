@@ -216,10 +216,10 @@ export function AllProfiles({ r, cursor, comparison, compact = false, activeInde
       tooltip: compact ? { show: false } : { ...base.tooltip, triggerOn: 'mousemove' },
       xAxis: { ...base.xAxis, splitNumber: compact ? 2 : 5,
         nameTextStyle: { fontSize: 12, fontWeight: 600 },
-        axisLabel: { fontSize: compact ? 9 : 12, formatter: (v: number) => fmt(v, compact ? 2 : 3), hideOverlap: true }, ...(compact ? { name: '' } : {}) },
+        axisLabel: { fontSize: compact ? 11 : 12, formatter: (v: number) => fmt(v, compact ? 2 : 3), hideOverlap: true }, ...(compact ? { name: '' } : {}) },
       yAxis: { ...base.yAxis, splitNumber: compact ? 4 : 5,
         nameTextStyle: { fontSize: 12, fontWeight: 600 },
-        axisLabel: { fontSize: compact ? 9 : 12, formatter: (v: number) => fmt(v, compact ? 2 : 5), hideOverlap: true }, ...(compact ? { name: '' } : {}) },
+        axisLabel: { fontSize: compact ? 11 : 12, formatter: (v: number) => fmt(v, compact ? 2 : 5), hideOverlap: true }, ...(compact ? { name: '' } : {}) },
       legend: { show: false, selected },
   }} />;
 }

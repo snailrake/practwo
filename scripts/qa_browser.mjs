@@ -161,8 +161,27 @@ try{
  await page.setViewportSize({width:390,height:844});await page.waitForTimeout(250);
  check('Mobile has no horizontal page overflow',await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await page.screenshot({path:path.join(output,'ui-mobile.png'),fullPage:true});
+ await page.getByRole('button',{name:'Все 11 графиков',exact:true}).click();
+ await page.setViewportSize({width:320,height:800});
+ check('Table expressions wrap their factors without splitting or offscreen scrolling',
+   await page.locator('.equation-editor .equation-fields').evaluateAll(formulas=>
+     formulas.length>=22&&formulas.every(el=>el.scrollWidth<=el.clientWidth+1))&&
+   await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ for(const index of [2,3]){
+   const row=page.locator('#definition-X'+index).locator('..');
+   await row.locator('.calculation-details > summary').click();
+   check('The exact analytical substitution for X'+index+' fits at 320 pixels',
+     await row.locator('.calculation-example .math-block').evaluateAll(blocks=>
+       blocks.length>=2&&blocks.every(block=>block.scrollWidth<=block.clientWidth+1)));
+ }
  await selectTab('Зависимости');
- check('Mobile mathematical equations do not overflow page',await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await page.locator('.all-equations > summary').click();
+ check('Expanded analytical equations and normalization fit at 320 pixels',
+   await page.locator('.all-equations[open] .math-block').evaluateAll(blocks=>
+     blocks.length===12&&blocks.every(block=>block.scrollWidth<=block.clientWidth+1))&&
+   await page.locator('.equation-scale').evaluateAll(scales=>
+     scales.length===11&&scales.every(scale=>scale.querySelector('.katex').getBoundingClientRect().height<24)));
+ await page.setViewportSize({width:390,height:844});
  await selectTab('Лепестковые диаграммы');
  check('Mobile radars and table fit viewport',await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await capture('ui-mobile-quarters.png');

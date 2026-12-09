@@ -38,12 +38,15 @@ async function radarVertices(result, maximum){
  return page.locator('.radar-grid canvas').evaluateAll((canvases,{values,limits,maximum})=>
    canvases.map((canvas,quarter)=>{
      const {width,height}=canvas;
-     const radius=Math.min(width,height)*.32;
+     const cell=canvas.closest('.radar-cell');
+     const scale=width/canvas.clientWidth;
+     const radius=Number(cell.dataset.plotRadius)*scale;
+     const centerY=Number(cell.dataset.plotCenterY)*scale;
      const context=canvas.getContext('2d');
      const colorAt=(axis,value,rgb)=>{
        const angle=Math.PI/2+2*Math.PI*axis/limits.length;
        const x=Math.round(width/2+Math.cos(angle)*radius*value/maximum);
-       const y=Math.round(height/2-Math.sin(angle)*radius*value/maximum);
+       const y=Math.round(centerY-Math.sin(angle)*radius*value/maximum);
        const {data}=context.getImageData(x-3,y-3,7,7);
        for(let i=0;i<data.length;i+=4){
          if(data[i+3]>220&&rgb.every((color,j)=>Math.abs(data[i+j]-color)<17)) return true;
@@ -65,9 +68,10 @@ async function hoverRadarVertex(quarter,axis,value,maximum,count,name){
  const canvas=page.locator('.radar-grid canvas').nth(quarter);
  await canvas.scrollIntoViewIfNeeded();
  const box=await canvas.boundingBox();
- const radius=Math.min(box.width,box.height)*.32*value/maximum;
+ const geometry=await canvas.evaluate(el=>el.closest('.radar-cell').dataset);
+ const radius=Number(geometry.plotRadius)*value/maximum;
  const angle=Math.PI/2+2*Math.PI*axis/count;
- await page.mouse.move(box.x+box.width/2+Math.cos(angle)*radius,box.y+box.height/2-Math.sin(angle)*radius);
+ await page.mouse.move(box.x+box.width/2+Math.cos(angle)*radius,box.y+Number(geometry.plotCenterY)-Math.sin(angle)*radius);
  const tip=page.locator('.radar-point-tooltip').filter({hasText:name});
  await tip.waitFor({timeout:4000});
  return tip.innerText();
@@ -154,6 +158,15 @@ try{
    await x2.locator('.polynomial-degree').evaluateAll((terms,inputs)=>
      terms.length===3&&terms.every(node=>[...node.querySelectorAll('a')].map(link=>link.hash).join(' ')===
        inputs.map(name=>'#definition-'+name).join(' ')),x2Inputs));
+ const indexedCoefficient=x2.getByRole('textbox',{name:'Коэффициент a₁ при X3',exact:true});
+ await indexedCoefficient.focus();
+ await page.keyboard.press('Tab');
+ await page.keyboard.press('Shift+Tab');
+ check('Keyboard focus identifies the indexed coefficient inside the formula',
+   await indexedCoefficient.evaluate(el=>el===document.activeElement && el.matches(':focus-visible') &&
+     getComputedStyle(el.parentElement,'::after').content.includes('a₁ при X3')) &&
+   await x2.locator('.number-slot small').count()===0);
+ await indexedCoefficient.blur();
  for(const [width,height] of [[1366,768],[390,900],[320,900]]){
   await page.setViewportSize({width,height});await page.evaluate(()=>document.fonts.ready);
   for(const index of [1,3]){
@@ -197,9 +210,11 @@ try{
    const settings=await page.locator('.sidebar .scope-note').boundingBox();
    check('The preview uses the left column without covering formulas at '+width,graph.x+graph.width<=main.x-8&&graph.y>=0&&graph.y+graph.height<=height&&field.y>=0&&field.y+field.height<=height);
    check('The preview leaves sidebar settings accessible at '+width,graph.y>=settings.y+settings.height);
-   check('Focusing X4 highlights its actual curve at '+width,await page.locator('.overview-mini').getAttribute('data-active-state')==='X4'&&(await page.locator('.overview-mini h3').textContent()).startsWith('X4'));
+   check('Focusing X4 highlights its actual curve at '+width,await page.locator('.overview-mini').getAttribute('data-active-state')==='X4'&&(await page.locator('.overview-mini h3').textContent()).startsWith('X₄'));
   }else{
    check('Mobile keeps the full height for formulas',await page.locator('.overview-mini').count()===0&&await page.getByRole('button',{name:'График ↗',exact:true}).isVisible());
+   const toolbar=await page.locator('.overview-show-toolbar').boundingBox();
+   check('The mobile graph action stays above the active coefficient',toolbar.y>=0&&toolbar.y+toolbar.height<=field.y);
    await page.evaluate(() => document.fonts.ready);
    check('All 13 structural equations wrap inside the phone viewport',
     await page.locator('.source-equation .math-block').evaluateAll(
@@ -209,6 +224,7 @@ try{
    await page.getByRole('button',{name:'График ↗',exact:true}).click();
    check('Mobile opens a readable chart on demand',await page.getByRole('dialog').isVisible()&&await page.locator('canvas').count()===1);
    await page.getByRole('button',{name:'Закрыть',exact:true}).click();
+   await page.waitForFunction(()=>document.activeElement?.matches('.overview-show-toolbar button'),null,{timeout:5000});
   }
   check('Exactly one combined plot at '+width,await page.locator('canvas').count()===1);
   check('No page overflow at '+width,await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
@@ -218,6 +234,12 @@ try{
  check('The longest equation and its cubic fields wrap at 320 pixels',
    await x2.locator('.equation-fields').evaluate(el=>el.scrollWidth<=el.clientWidth+1) &&
    await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await tab('Зависимости');
+ await page.locator('.all-equations > summary').click();
+ check('The full list of structural equations also wraps at 320 pixels',
+   await page.locator('.all-equations[open] .math-block').evaluateAll(blocks=>
+     blocks.length===14&&blocks.every(block=>block.scrollWidth<=block.clientWidth+1)));
+ await tab('Все результаты');
  await page.setViewportSize({width:1366,height:950});
  const row=await showRow(3),input=row.getByRole('textbox',{name:'Коэффициент a',exact:true}).first();
  await input.click();await page.locator('.overview-mini').waitFor();
@@ -280,6 +302,9 @@ try{
  check('Four quarter diagrams share a relative scale and a two-profile legend',
    await page.locator('canvas').count()===4&&await firstScale.isVisible()&&
    await page.getByRole('group',{name:'Обозначения лепестковых диаграмм'}).locator('span').count()===2);
+ check('The compact limit editor is directly above the four diagrams',
+   await page.locator('.quarter-radars > .radar-limits ~ .radar-grid').count()===1 &&
+   await page.locator('.radar-limits').count()===1);
  const originalVertices=await radarVertices(radarBase,1.5);
  check('All unequal limits appear at their actual radii on every chart',
    new Set(radarBase.radar_scales).size>1 && originalVertices.every(quarter=>quarter.red.every(Boolean)&&quarter.firstGreen));

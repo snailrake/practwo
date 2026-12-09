@@ -53,7 +53,7 @@ export function RadarLimits({ r, limits, names, onChange }: {
 }) {
   return <details className="plain-details radar-limits">
     <summary>Пределы показателей</summary>
-    <p>Один предел Rᵢ на показатель для всех четырёх срезов. Введите положительное число длиной до пяти символов.</p>
+    <p>Предел действует на всех четырёх срезах. Введите положительное число длиной до пяти символов.</p>
     <div className="radar-limit-grid">{r.profile_indices.map(i => <LimitField key={i} index={i} name={names[i]} value={limits[i]}
       change={value => onChange(limits.map((limit, index) => index === i ? value : limit))} />)}</div>
   </details>;

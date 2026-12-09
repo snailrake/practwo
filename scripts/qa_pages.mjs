@@ -49,7 +49,7 @@ try{
   system4.fingerprint===nativeSystem4.fingerprint && system4.t.length===nativeSystem4.t.length &&
   system4.y.every((row,j)=>row.every((value,i)=>Math.abs(value-nativeSystem4.y[j][i])<1e-9)));
  check('All 11 selected results use the original figure indices',JSON.stringify(system4.profile_indices)===JSON.stringify([0,1,2,3,4,5,7,8,9,10,11]));
- const input=page.getByRole('group',{name:'Вычитаемая часть X4',exact:true}).getByLabel('Коэффициент a при F3',{exact:true});
+ const input=page.getByRole('group',{name:'Вычитаемая часть X4',exact:true}).getByLabel('Коэффициент a₂ при F3',{exact:true});
  await input.fill('0.02');
  const edited=await exportResult();
  check('One independent coefficient changes only its term in browser Python',

@@ -394,7 +394,7 @@ export function FunctionEditor(props: Props) {
   return <section className="function-editor">
     <div className="editor-heading">
       <div><h2>{external ? 'Функции внешних факторов' : 'Редактор зависимостей'}</h2>
-        <p className="editor-intro">{external ? 'Меняйте числа прямо в формуле фактора.' : 'График слева относится к выделенной части. Числа можно менять прямо в формуле.'}</p></div>
+        <p className="editor-intro">{external ? 'Меняйте числа прямо в формуле фактора.' : 'График показывает выделенную часть. Числа можно менять прямо в формуле.'}</p></div>
       <label className="editor-target field">{name}<select aria-label={name} value={index} onChange={e => setIndex(+e.target.value)}>
         {(external ? props.factors : props.names).map((n, i) => <option key={n} value={i}>{external ? 'F' : 'X'}{i + 1} · {n}</option>)}
       </select></label>
