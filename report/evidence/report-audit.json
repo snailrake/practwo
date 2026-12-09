@@ -441,12 +441,12 @@
   "passed": true,
   "files": {
     "Практическая_работа_2_Химический_выброс.docx": {
-      "bytes": 1616869,
-      "sha256": "ae3283642e8532ce8610cea1958344c0ca6b1fba95bdc55bb5f4fb6fbe27e446"
+      "bytes": 1486363,
+      "sha256": "d38aa27153ab7d2e3400f115d3d16075c7695272cf4f5364655352a9bd00cfce"
     },
     "Практическая_работа_2_Химический_выброс.pdf": {
-      "bytes": 1872132,
-      "sha256": "20606ce836e7252c0a1710a5d202fb3fc530ad82c7b5591abf16099f4445377e"
+      "bytes": 1872035,
+      "sha256": "f03ac56ef940ce41c1138345b25bf33d5a288655d13c4497936396a52e381c9b"
     }
   },
   "visual_review": "Each final rendered page separately reviewed; no clipping or detached captions accepted."

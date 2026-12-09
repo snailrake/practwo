@@ -2,7 +2,7 @@ from copy import deepcopy
 import json
 import pytest
 from backend.browser import dispatch
-from backend.defaults import BASE
+from backend.defaults import BASE, table_case
 from backend.model import SimulationConfig, simulate
 
 
@@ -30,5 +30,6 @@ def test_browser_bridge_rejects_unsafe_expressions():
 def test_browser_bridge_exposes_original_presets_and_runtime_versions():
     presets=json.loads(dispatch('presets'))['result']
     assert len(presets['presets']) == 4 and len(presets['state_names']) == 11
+    assert presets['table_case'] == table_case()
     environment=json.loads(dispatch('environment'))['result']
     assert environment['python'] and environment['scipy'] and environment['numpy']

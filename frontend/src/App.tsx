@@ -18,7 +18,7 @@ const symbol = (prefix: string, i: number) => <>{prefix}<sub>{i + 1}</sub></>;
 const fieldNumber = (value: number) => Number.isFinite(value) ? value : '';
 const divisorTex = (index: number, system4: boolean) => (system4 ? 'X' : 'S') + '_{' + (index + 1) + '}' + (system4 ? '^{\\max}' : '');
 type PresetData = {
-  presets: Config[]; system4_cubic: Config;
+  table_case: Config; system4_cubic: Config;
   state_names: string[]; factor_names: string[];
   system4_state_names: string[]; system4_factor_names: string[];
 };
@@ -278,7 +278,9 @@ export function App() {
           </details>
           <div className="calculation-status" role="status" aria-live="polite" data-ready={canExport} data-busy={importing || !error && (busy || dirty || draftPending)}><span />{importing ? 'Открываем сценарий…' : draftPending ? 'Допишите коэффициент' : error ? 'Проверьте параметры' : busy || dirty || !result ? 'Пересчитываем…' : 'Расчёт обновлён'}</div>
           <p className="note">Модельное время {timeSymbol} от 0 до {fmt(config.t_end, 3)}. Значения в относительной шкале.</p>
-          <p className="scenario-note">{isSystem4 ? 'Система (4) · 13 уравнений и 8 факторов.' : 'Таблица 1 · 11 уравнений и 7 факторов.'} Начальные значения и делители заданы для учебного примера.</p>
+          <p className="scenario-note">{isSystem4
+            ? 'Система (4) · 13 уравнений и 8 факторов. Начальные значения и делители заданы для учебного примера.'
+            : 'Таблица 1 · 11 уравнений и 7 факторов. Стартовые профили внешних факторов заданы для учебного эксперимента.'}</p>
         </section>
         <section>
           <details className="additional-settings">
@@ -308,7 +310,7 @@ export function App() {
         {!formulaView && <div className="result-line">
           <div className="results-view scenario-switch" role="group" aria-label="Сценарий расчёта">
             <button type="button" aria-pressed={isSystem4} onClick={() => { if (!isSystem4) applyScenario(presetData.system4_cubic); }}>Кубические зависимости</button>
-            <button type="button" aria-pressed={!isSystem4} onClick={() => { if (isSystem4) applyScenario(presetData.presets[0]); }}>Частный случай</button>
+            <button type="button" aria-pressed={!isSystem4} onClick={() => { if (isSystem4) applyScenario(presetData.table_case); }}>Частный случай</button>
           </div>
           {result && <span>{timeSymbol} = 0…{fmt(result.config.t_end, 3)}</span>}
         </div>}
@@ -417,7 +419,7 @@ export function App() {
             <details><summary>Область применимости</summary>{result.warnings.map(w => <p key={w}>{w}</p>)}<p>Не рассчитываются концентрации газа, токсическая доза и границы опасной зоны. Для эмпирической проверки нужны исходные наблюдения, которых в задании нет.</p></details>
           </details>}
         </>}
-        <div className="result-actions"><details className="scenario-files"><summary>Сценарий</summary><div className="button-row"><button disabled={!canExport} onClick={() => download('scenario.json', JSON.stringify(config, null, 2))}>Сохранить JSON</button><button onClick={() => fileInput.current?.click()}>Открыть JSON</button><button onClick={() => applyScenario(isSystem4 ? presetData.system4_cubic : presetData.presets[0])}>Сбросить сценарий</button></div></details><button disabled={!canExport} onClick={csv}>CSV ↓</button><button disabled={!canExport} onClick={() => download('experiment.json', JSON.stringify(result, null, 2))}>Результат JSON ↓</button></div>
+        <div className="result-actions"><details className="scenario-files"><summary>Сценарий</summary><div className="button-row"><button disabled={!canExport} onClick={() => download('scenario.json', JSON.stringify(config, null, 2))}>Сохранить JSON</button><button onClick={() => fileInput.current?.click()}>Открыть JSON</button><button onClick={() => applyScenario(isSystem4 ? presetData.system4_cubic : presetData.table_case)}>Сбросить сценарий</button></div></details><button disabled={!canExport} onClick={csv}>CSV ↓</button><button disabled={!canExport} onClick={() => download('experiment.json', JSON.stringify(result, null, 2))}>Результат JSON ↓</button></div>
         <input hidden ref={fileInput} type="file" accept=".json,application/json" onChange={e => void importScenario(e.target.files?.[0])} />
       </main>
     </div>

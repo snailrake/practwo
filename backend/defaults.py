@@ -121,6 +121,7 @@ def cubic_part(source, argument, power, values):
 
 
 def presets():
+    """Historical table configurations for comparison and numerical regression."""
     baseline = deepcopy(BASE)
     wind = deepcopy(BASE)
     wind.update(name="Нарастающий ветер")
@@ -132,6 +133,19 @@ def presets():
     volume.update(name="Больший объём выброса")
     volume["factors"][0] = "1.2"
     return [baseline, wind, alarm, volume]
+
+
+def table_case():
+    """A classroom experiment that keeps the right-hand sides of table 1."""
+    config = deepcopy(BASE)
+    config.update(
+        name="Частный случай · учебный эксперимент",
+        factors=[
+            "0.8", "0.5-1.05*t**2+0.70*t**3", "0.8+6*t**2-6*t**3",
+            "1.1", "0.6", "0.8-0.4*t**3", "0.35+1.95*t**2-1.3*t**3",
+        ],
+    )
+    return config
 
 
 def system4():
@@ -169,6 +183,7 @@ def system4():
 def preset_payload():
     return {
         "presets": presets(), "startup": startup(), "system4": system4(), "system4_cubic": system4_cubic(),
+        "table_case": table_case(),
         "state_names": STATE_NAMES, "factor_names": FACTOR_NAMES,
         "system4_state_names": SYSTEM4_NAMES, "system4_factor_names": SYSTEM4_FACTORS,
     }

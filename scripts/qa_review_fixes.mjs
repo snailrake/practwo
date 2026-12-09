@@ -383,7 +383,8 @@ try{
  const table=await exported();
  check('The special case loads table expressions, 11 states and its own seven factors',
   table.config.initial.length===11 && table.config.factors.length===7 &&
-  ['initial','scales','plus','minus','factors'].every(key=>JSON.stringify(table.config[key])===JSON.stringify(tableReference.config[key])) &&
+  ['initial','scales','plus','minus'].every(key=>JSON.stringify(table.config[key])===JSON.stringify(tableReference.config[key])) &&
+  Math.abs(table.factors[0][6]-.35)<1e-14 && Math.abs(table.factors.at(-1)[6]-1)<1e-14 &&
   table.profile_indices.map(i=>i+1).join(' ')==='1 2 3 4 5 6 7 8 9 10 11');
  await tab('Лепестковые диаграммы');
  check('The table scenario plots its own values and limits on the same reference scale',

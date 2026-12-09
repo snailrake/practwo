@@ -25,7 +25,7 @@ const resetScenario=async()=>{
 };
 try{
  await page.goto(baseUrl);
- const {presets}=await (await fetch(baseUrl+'/api/presets')).json();
+ const {presets,table_case:tableCase}=await (await fetch(baseUrl+'/api/presets')).json();
  await page.locator('.calculation-status[data-ready=true]').waitFor();
  await selectTab('Все результаты');
  await page.locator('.profile canvas').waitFor();
@@ -120,10 +120,15 @@ try{
  await selectTab('Внешние факторы');await page.locator('.factor-equation-row').nth(4).getByText('Запись формулы',{exact:true}).click();await page.getByLabel('Формула F5',{exact:true}).fill('0');await run();
  check('Zero divisor rejected',await page.getByRole('alert').isVisible());
  const restored = page.waitForResponse(response => response.url().endsWith('/api/simulate') &&
-   response.request().postDataJSON()?.name === 'Базовый модельный пример');
+   response.request().postDataJSON()?.name === tableCase.name);
  await resetScenario();
  const restoredResponse = await restored;
  if (!restoredResponse.ok()) throw Error(`Restoring the baseline returned HTTP ${restoredResponse.status()}`);
+ const restoredTable = await restoredResponse.json();
+ check('Reset restores the new table factor profiles and the original equations',
+   JSON.stringify(restoredTable.config.factors)===JSON.stringify(tableCase.factors)&&
+   JSON.stringify(restoredTable.config.plus)===JSON.stringify(presets[0].plus)&&
+   JSON.stringify(restoredTable.config.minus)===JSON.stringify(presets[0].minus));
  await page.locator('.calculation-status[data-ready=true]').waitFor();
  const verified = page.waitForResponse(response => response.url().endsWith('/api/verify'), { timeout: 120000 });
  await selectTab('Все результаты');await page.getByRole('button',{name:'Один график',exact:true}).click();await page.getByText('Проверка расчёта',{exact:true}).click();await page.getByRole('button',{name:'Проверить расчёт',exact:true}).click();

@@ -26,6 +26,30 @@ def test_all_presets_finish_and_quarter_times_are_exact(preset):
         assert np.allclose(q["normalized"], np.array(q["values"])/result["radar_scales"])
 
 
+def test_table_case_starts_with_time_profiles_and_original_table():
+    response = TestClient(app).get("/api/presets")
+    assert response.status_code == 200
+    payload = response.json()
+    case = payload["table_case"]
+    assert payload["presets"][0] == BASE
+    assert {key: value for key, value in case.items() if key not in ("name", "factors")} == {
+        key: value for key, value in BASE.items() if key not in ("name", "factors")
+    }
+    old = simulate(SimulationConfig(**BASE))
+    new = simulate(SimulationConfig(**case))
+    assert new["t"] == old["t"] and new["equations_tex"] == old["equations_tex"]
+    t = np.asarray(new["t"])
+    factors = np.asarray(new["factors"])
+    np.testing.assert_allclose(factors[:, 2], .8 + 6 * t**2 * (1 - t), atol=1e-14, rtol=0)
+    np.testing.assert_allclose(factors[:, 6], .35 + .65 * (3 * t**2 - 2 * t**3), atol=1e-14, rtol=0)
+    assert np.all(factors > 0)
+    states = np.asarray(new["y"])
+    assert np.all((states > 0) & (states < case["radar_limits"]))
+    for index in (5, 10):
+        chord = states[0, index] + (states[-1, index] - states[0, index]) * t
+        assert np.max(np.abs(states[:, index] - chord)) > .015
+
+
 def test_every_table_one_expression_at_reference_point_independent_arithmetic():
     config = SimulationConfig(**BASE)
     x = config.initial

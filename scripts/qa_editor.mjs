@@ -253,6 +253,10 @@ try {
   const wind = await exportResult();
   check('External cubic really changes the computed trajectory', wind.config.factors[2].includes('t**3') && Math.abs(wind.y.at(-1)[2] - baseline.y.at(-1)[2]) > 1e-6);
   await page.getByRole('button', {name: 'Сбросить F3', exact: true}).click(); await ready();
+  const resetFactors = await exportResult();
+  check('Reset restores the original wind profile of this table example',
+    resetFactors.config.factors[2] === baseline.config.factors[2] &&
+    Math.abs(resetFactors.y.at(-1)[2] - baseline.y.at(-1)[2]) < 1e-12);
   if (native) {
     let delayed = 0;
     await page.route('**/api/simulate', async route => { const response = await route.fetch(); if (++delayed === 1) await new Promise(resolve => setTimeout(resolve, 1000)); await route.fulfill({ response }); });

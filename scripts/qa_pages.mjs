@@ -66,16 +66,21 @@ try{
  check('Static site starts a real Python computation',page.workers().length>0&&requests.some(u=>u.includes('/runtime/pyodide.mjs')));
  await page.screenshot({path:path.join(output,'pages-dynamics.png')});
  const native=JSON.parse(await fs.readFile('report/evidence/experiments.json','utf8'));
- const browserResults=[];
- for(let i=0;i<4;i++){
-  if(i) await importConfig(native[i].config);
-  const result=await exportResult();browserResults.push(result);
+ check('The new table example preserves the original formulas and inputs except factor profiles',
+   ['initial','scales','plus','minus'].every(key=>
+     JSON.stringify(table.config[key])===JSON.stringify(native[0].config[key]))&&
+   Math.abs(table.factors[0][6]-.35)<1e-14&&Math.abs(table.factors.at(-1)[6]-1)<1e-14);
+ for(let i=0;i<native.length;i++){
+  await importConfig(native[i].config);
+  const result=await exportResult();
   const sameGrid=result.t.length===native[i].t.length&&result.t.every((v,j)=>Math.abs(v-native[i].t[j])<1e-14);
   const error=sameGrid?Math.max(...result.y.flatMap((row,j)=>row.map((v,k)=>Math.abs(v-native[i].y[j][k])/(1+Math.abs(native[i].y[j][k]))))):Infinity;
   largestDifference=Math.max(largestDifference,error);
   check('Table dataset '+(i+1)+' matches native Python on the full grid',sameGrid&&error<1e-9&&result.fingerprint===native[i].fingerprint);
+  if(i===0) check('The start example uses the same radar limits as the original example',
+    JSON.stringify(table.radar_scales)===JSON.stringify(result.radar_scales));
  }
- const baseline=browserResults[0];
+ const baseline=table;
  await importConfig(edited.config);
  check('The cubic experiment can be exported and imported in the static build',
   await cubic.getAttribute('aria-pressed')==='true'&&(await exportResult()).fingerprint===edited.fingerprint);
