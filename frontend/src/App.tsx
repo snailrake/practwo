@@ -342,15 +342,13 @@ export function App() {
           {result && <span>{timeSymbol} = 0…{fmt(result.t.at(-1)!, 5)}</span>}
         </div>}
         {error && <div className="message error" role="alert"><span>{error}</span><button onClick={retry}>Повторить расчёт</button></div>}
-        {result?.stop_reason && <p className="message" role="status">
-          Расчёт остановлен при {timeSymbol} = {fmt(result.t.at(-1)!, 5)} из запрошенных {fmt(result.config.t_end, 5)}.
-          {' '}{result.stop_reason === 'large_state' ? 'Характеристика достигла границы расчёта.' : 'Характеристика подошла к нулю в области дробных степеней и знаменателей.'}
-          {' '}На графиках показан рассчитанный отрезок.
+        {result?.stop_reason && !dirty && !error && <p className="section-note" role="status">
+          Показан рассчитанный интервал {timeSymbol} = 0…{fmt(result.t.at(-1)!, 5)}. Запрошено до {fmt(result.config.t_end, 5)}.
         </p>}
         {!result && !error && <p role="status">Пересчитываем сценарий…</p>}
         {(dirty || draftPending) && result && !formulaView && <p className="message" role="status">{draftPending ? 'Допишите коэффициент.' : error ? 'Исправьте параметры.' : 'Обновляем результаты автоматически.'} Пока показан последний корректный расчёт.</p>}
-        {result?.warnings.filter(w => w.startsWith('Есть отрицательные') || /^X\d+ выходит/.test(w))
-          .map(w => <p className={w.startsWith('Есть отрицательные') && !result.stop_reason ? 'message error' : 'message'} key={w}>{w}</p>)}
+        {result && !result.stop_reason && result.warnings.filter(w => w.startsWith('Есть отрицательные') || /^X\d+ выходит/.test(w))
+          .map(w => <p className={w.startsWith('Есть отрицательные') ? 'message error' : 'message'} key={w}>{w}</p>)}
         {reference && result && !comparison && <p className="message">Для сравнения нужны одинаковая система и одинаковый интервал времени.</p>}
         {result && <>
           {tab === 0 && <>
@@ -452,7 +450,13 @@ export function App() {
               </div>}
             </section>
             <details><summary>Технический протокол</summary><dl className="diagnostics">{Object.entries(result.diagnostics).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{typeof v === 'boolean' ? (v ? 'успех' : 'ошибка') : typeof v === 'number' ? fmt(v, 10) : v}</dd></div>)}</dl><p className="hash">SHA-256: {result.fingerprint}</p></details>
-            <details><summary>Область применимости</summary>{result.warnings.map(w => <p key={w}>{w}</p>)}<p>Не рассчитываются концентрации газа, токсическая доза и границы опасной зоны. Для эмпирической проверки нужны исходные наблюдения, которых в задании нет.</p></details>
+            <details><summary>Область применимости</summary>
+              {result.stop_reason && <p>{result.stop_reason === 'large_state'
+                ? 'Характеристика достигла границы расчёта. Срезы взяты только на рассчитанном интервале.'
+                : 'Характеристика подошла к нулю в области дробных степеней и знаменателей. Срезы взяты до границы этой области.'}</p>}
+              {result.warnings.map(w => <p key={w}>{w}</p>)}
+              <p>Не рассчитываются концентрации газа, токсическая доза и границы опасной зоны. Для эмпирической проверки нужны исходные наблюдения, которых в задании нет.</p>
+            </details>
           </details>}
         </>}
         <div className="result-actions"><details className="scenario-files"><summary>Сценарий</summary><div className="button-row"><button disabled={!canExport} onClick={() => download('scenario.json', JSON.stringify(config, null, 2))}>Сохранить JSON</button><button onClick={() => fileInput.current?.click()}>Открыть JSON</button><button onClick={() => applyScenario(isSystem4 ? presetData.system4_cubic : presetData.table_case)}>Сбросить сценарий</button></div></details><button disabled={!canExport} onClick={csv}>CSV ↓</button><button disabled={!canExport} onClick={() => download('experiment.json', JSON.stringify(result, null, 2))}>Результат JSON ↓</button></div>
