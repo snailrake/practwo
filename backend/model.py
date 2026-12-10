@@ -284,15 +284,13 @@ def profile_spread(result):
 def random_exceedance(config):
     """Generate a computed exceedance on the X5 axis against the current limits."""
     limit = config.radar_limits[4]
-    baseline = system4_profile([0] * 13) if config.is_system4 else table_case()
+    baseline = system4_profile() if config.is_system4 else table_case()
     for _ in range(5):
         target = round(limit + max(.12, limit * .12) * random.uniform(1, 1.4), 3)
         if target > 1e6:
             break
         if config.is_system4:
-            shifts = [round(random.uniform(-.012, .012), 3) for _ in baseline['initial']]
-            shifts[4] = target - baseline['initial'][4]
-            candidate = system4_profile(shifts)
+            candidate = system4_profile(target - baseline['initial'][4])
         else:
             candidate = table_case()
             candidate['initial'] = [round(x * random.uniform(.97, 1.03), 4) for x in candidate['initial']]
@@ -312,7 +310,7 @@ def random_exceedance(config):
 def random_similar_profiles(config):
     for _ in range(5):
         if config.is_system4:
-            candidate = system4_profile([round(random.uniform(-.02, .02), 3) for _ in config.initial])
+            candidate = system4_profile(round(random.uniform(-.04, .04), 3))
         else:
             candidate = table_case()
             candidate['initial'] = [round(x * random.uniform(.97, 1.03), 4) for x in candidate['initial']]

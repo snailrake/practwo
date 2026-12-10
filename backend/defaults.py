@@ -283,6 +283,7 @@ PROFILE_AMPLITUDE = .25
 PROFILE_OFFSETS = [.38, .48, .32, .44, .10, .32, .23, .31, .37, .40, .19, .35, .16]
 
 
-def system4_profile(shifts):
-    offsets = [offset + shift for offset, shift in zip(PROFILE_OFFSETS, shifts, strict=True)]
+def system4_profile(x5_shift=0):
+    offsets = PROFILE_OFFSETS.copy()
+    offsets[4] += x5_shift
     return system4_cubic(PROFILE_AMPLITUDE, offsets)
