@@ -162,15 +162,29 @@ export function App() {
     setConfig(clone(next));
     setSelected(2);
   }
-  async function randomize() {
+  async function randomize(radarExample?: 'random-exceedance' | 'random-similar-profiles') {
     const previous = latestConfig.current;
+    if (!previous) return;
     const version = importVersion.current;
     setRandomizing(true);
     setError('');
     try {
       const endpoint = isSystem4 ? 'random-system4-cubic' : 'random-scenario';
-      const next = await call<Config>('/api/' + endpoint);
-      if (latestConfig.current === previous && importVersion.current === version) applyScenario(next);
+      const inputs = (c: Config) => JSON.stringify([c.initial, c.factors, c.plus, c.minus]);
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const next = radarExample
+          ? await call<Config>('/api/' + radarExample, previous)
+          : await call<Config>('/api/' + endpoint);
+        if (latestConfig.current !== previous || importVersion.current !== version) return;
+        if (inputs(previous) === inputs(next)) continue;
+        applyScenario(next);
+        if (radarExample) {
+          setTab(3);
+          document.getElementById('calculation-start')?.scrollIntoView();
+        }
+        return;
+      }
+      setError('Не удалось подобрать другие значения. Нажмите кнопку ещё раз.');
     } catch (e) {
       if (latestConfig.current === previous && importVersion.current === version) setError((e as Error).message);
     } finally {
@@ -249,6 +263,19 @@ export function App() {
   const roundCoefficients = config.additive_cubics === true;
   const resultStatus = importing ? 'pending' : draftPending ? 'draft' : error ? 'error' : dirty || busy ? 'pending' : 'current';
   const canExport = !!result && resultStatus === 'current';
+  const randomButtons = <div className="button-row" aria-busy={randomizing}>
+    <button type="button" disabled={randomizing || importing} onClick={() => randomize()}>
+      {randomizing ? 'Подбираем значения…' : 'Заполнить случайными значениями'}
+    </button>
+    <button type="button" disabled={randomizing || importing} onClick={() => randomize('random-exceedance')}
+      title="Пример с превышением текущих пределов">
+      Заполнить случайными значениями 2
+    </button>
+    <button type="button" disabled={randomizing || importing} onClick={() => randomize('random-similar-profiles')}
+      title="Пример с похожей формой лепестков во всех четвертях">
+      Заполнить случайными значениями 3
+    </button>
+  </div>;
   function moveTo(time: number) {
     if (!result) return;
     setFrame(result.t.reduce((best, t, i) => Math.abs(t - time) < Math.abs(result.t[best] - time) ? i : best, 0));
@@ -362,9 +389,9 @@ export function App() {
                 <Chart label={'Временной профиль X' + (selected + 1)} height={360} option={lineOption(result, selected, cursor, comparison)} />
               </>}
               {comparison && <p className="note">Сплошная линия – текущий расчёт, пунктир – эталон.</p>}
-              {allCharts && <EquationList key={'profiles-' + scenarioVersion} config={config} result={result} randomizing={randomizing || importing}
+              {allCharts && <EquationList key={'profiles-' + scenarioVersion} config={config} result={result} actions={randomButtons}
                 roundCoefficients={roundCoefficients} status={resultStatus}
-                onChange={array} onDraft={setDraftPending} onRandomize={randomize} />}
+                onChange={array} onDraft={setDraftPending} />}
             </section>
             <details className="plain-details comparison-controls"><summary>Сравнение экспериментов</summary><p>Сохраните текущий результат, затем измените параметры. Новый расчёт появится автоматически.</p><div className="button-row"><button disabled={dirty || busy || draftPending} onClick={() => setReference(clone(result))}>Запомнить эталон</button>{reference && <button onClick={() => setReference(null)}>Убрать</button>}</div>{reference && <p>Эталон: {reference.config.name}</p>}</details>
           </>}
@@ -373,7 +400,10 @@ export function App() {
             onResetFactor={index => resetEditor(index, true)} />}
           {tab === 3 && <>
             <section className="quarter-radars">
-              <h2>Четыре снимка расчёта</h2>
+              <div className="section-heading">
+                <h2>Четыре снимка расчёта</h2>
+                {randomButtons}
+              </div>
               <RadarLimits key={scenarioVersion} r={result} limits={radarLimits} names={labels}
                 onChange={limits => update('radar_limits', limits)} />
               <QuarterRadars r={result} limits={radarLimits} />

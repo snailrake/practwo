@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .defaults import preset_payload
 from .expressions import ModelError
-from .model import SimulationConfig, prepare_scenario, random_scenario, simulate
+from .model import SimulationConfig, prepare_scenario, random_exceedance, random_scenario, random_similar_profiles, simulate
 from .verification import verify
 from .preview import PreviewConfig, preview
 
@@ -49,6 +49,16 @@ def prepare_scenario_endpoint(config: SimulationConfig):
 @app.get("/api/random-scenario")
 def random_scenario_endpoint():
     return calculate(random_scenario)
+
+
+@app.post("/api/random-exceedance")
+def random_exceedance_endpoint(config: SimulationConfig):
+    return calculate(random_exceedance, config)
+
+
+@app.post("/api/random-similar-profiles")
+def random_similar_profiles_endpoint(config: SimulationConfig):
+    return calculate(random_similar_profiles, config)
 
 
 @app.get("/api/random-system4")

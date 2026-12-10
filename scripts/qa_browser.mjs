@@ -49,9 +49,10 @@ try{
    await scenarios.getByRole('button',{name:'Кубические зависимости',exact:true}).getAttribute('aria-pressed')==='true');
  const coefficient = inlineEditor.getByRole('group',{name:'Первая часть X4',exact:true}).getByRole('textbox',{name:'Коэффициент a',exact:true});
  await coefficient.waitFor();
+ const changedA = Number((Number(await coefficient.inputValue()) + .01).toFixed(2));
  const updated = page.waitForResponse(response => response.url().endsWith('/api/simulate') &&
-   response.request().postDataJSON()?.plus[3]?.startsWith('(19.1)*X1**3'));
- await coefficient.fill('19.10');
+   response.request().postDataJSON()?.plus[3]?.startsWith('('+changedA+')*X1**3'));
+ await coefficient.fill(String(changedA));
  const updatedResponse = await updated;
  await page.locator('.calculation-status[data-ready=true]').waitFor();
  check('An edit under the combined plot reaches the solver with all formulas on one page',updatedResponse.ok() && await inlineEditor.locator('.equation-fields').count()===27 && await page.locator('.profile canvas').count()===1);
@@ -61,6 +62,10 @@ try{
  const randomResponse=await randomized;
  await page.locator('.calculation-status[data-ready=true]').waitFor();
  check('Random example solves on the same page',randomResponse.ok());
+ await inlineEditor.getByRole('button',{name:'Заполнить случайными значениями 2',exact:true}).click();
+ await page.locator('.radar-overflow').last().waitFor({timeout:30000});
+ check('The second random example shows an exceedance in all four quarters',await page.locator('.radar-overflow').count()===4);
+ await selectTab('Все результаты');
  await scenarios.getByRole('button',{name:'Частный случай',exact:true}).click();
  await page.locator('.calculation-status[data-ready=true]').waitFor();
  await page.getByRole('button',{name:'Один график',exact:true}).click();

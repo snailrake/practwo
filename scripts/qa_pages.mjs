@@ -144,6 +144,41 @@ try{
   check('Page fits width '+width,await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  }
  await page.screenshot({path:path.join(output,'pages-mobile.png'),fullPage:true});
+ await cubic.click();await run();
+ await tab('Лепестковые диаграммы');
+ const quarterSection=page.locator('.quarter-radars');
+ const randomButton=number=>quarterSection.getByRole('button',{
+  name:'Заполнить случайными значениями'+(number===1?'':' '+number),exact:true});
+ check('All random example buttons are available above the radars on mobile',
+  (await Promise.all([1,2,3].map(number=>randomButton(number).isVisible()))).every(Boolean) &&
+  await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ const sample=async number=>{
+  await randomButton(number).click();
+  await page.waitForFunction(()=>document.querySelector('.quarter-radars .button-row')?.getAttribute('aria-busy')==='false');
+  await run();
+  return exportResult();
+ };
+ const standard=await sample(1), nextStandard=await sample(1);
+ check('The first random button changes the computed result on repeated clicks',
+  standard.fingerprint!==nextStandard.fingerprint);
+ const overflowing=await sample(2), nextOverflowing=await sample(2);
+ check('The second button changes the result without moving the X5 limit',
+  overflowing.fingerprint!==nextOverflowing.fingerprint && [overflowing,nextOverflowing].every(result=>
+   JSON.stringify(result.radar_scales)===JSON.stringify(system4.radar_scales) &&
+   result.quarters.length===4 && result.quarters.every(q=>q.values[4]>result.radar_scales[4])));
+ const similar=await sample(3), nextSimilar=await sample(3);
+ const profileSpread=result=>{
+  const unit=result.quarters.map(q=>{
+   const profile=result.profile_indices.map(i=>q.values[i]), norm=Math.hypot(...profile);
+   return profile.map(v=>v/norm);
+  });
+  return Math.max(...unit.flatMap(a=>unit.map(b=>Math.hypot(...a.map((v,i)=>v-b[i])))));
+ };
+ check('The third button samples new results with similar quarter profiles',
+  similar.fingerprint!==nextSimilar.fingerprint && profileSpread(system4)>.5 &&
+  [similar,nextSimilar].every(result=>profileSpread(result)<.23 &&
+   JSON.stringify(result.radar_scales)===JSON.stringify(system4.radar_scales)));
+ await page.screenshot({path:path.join(output,'pages-random-profiles.png'),fullPage:true});
  check('No API server is used',requests.every(u=>!new URL(u).pathname.includes('/api/')));
  check('All browser assets are self-hosted',requests.filter(u=>u.startsWith('http')).every(u=>new URL(u).origin===new URL(url).origin));
  check('No uncaught JavaScript errors',errors.length===0);

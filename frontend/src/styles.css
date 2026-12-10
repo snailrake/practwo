@@ -167,7 +167,7 @@ details[open] > summary { margin-bottom: 8px; }
 .scale-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 12px 0; }
 .scale-inputs label { display: flex; align-items: center; gap: 8px; font-size: 11px; }
 .scale-inputs input { font-size: 11px; padding: 5px; }
-.quarter-radars > h2 { margin-bottom: 6px; }
+.quarter-radars > .section-heading { flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 8px; }
 .radar-limits.plain-details { padding-bottom: 5px; margin: 0 0 9px; }
 .radar-limits[open] > summary { margin-bottom: 3px; }
 .radar-limits > p { margin: 0 0 4px; font-size: 11px; }

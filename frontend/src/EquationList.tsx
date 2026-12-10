@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { CalculationDetails } from './CalculationDetails';
 import { Chart, fmt, lineOption } from './Charts';
 import { InlineExpression, PolynomialFields, argumentListTex, numeric, replaceLiterals, validNumber, variableTex } from './InlineFormula';
@@ -14,8 +15,7 @@ type Props = {
   onDraft: (invalid: boolean) => void;
 } & ({
   factorsOnly?: false;
-  randomizing: boolean;
-  onRandomize: () => void;
+  actions: ReactNode;
 } | {
   factorsOnly: true;
   comparison: Result | null;
@@ -113,11 +113,7 @@ export function EquationList(props: Props) {
   return <section className="equation-editor" aria-label="Редактор зависимостей">
     <div className="section-heading">
       <h2>Редактор зависимостей</h2>
-      <div className="button-row">
-        <button type="button" disabled={props.randomizing} onClick={props.onRandomize}>
-          {props.randomizing ? 'Подбираем значения…' : 'Заполнить случайными значениями'}
-        </button>
-      </div>
+      {props.actions}
     </div>
     {roundCoefficients && <p className="section-note">Введённые коэффициенты округляются до сотых перед расчётом.</p>}
     <p className="section-note">Нажмите на X или F в формуле, чтобы перейти к его уравнению.</p>

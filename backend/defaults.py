@@ -215,7 +215,7 @@ def startup():
     ])
 
 
-def system4_cubic():
+def system4_cubic(amplitude=1, offsets=None):
     config = deepcopy(BASE)
     config.update(
         name='Система (4) · кубический пример',
@@ -242,6 +242,9 @@ def system4_cubic():
             None, None, (.01, .03, -.02, 0), None, None, (.01, 0, .01, -.01), None,
         ],
     }
+    offsets = offsets or [0] * len(config['initial'])
+    config['initial'] = [round(amplitude * x + offset, 6)
+                         for x, offset in zip(config['initial'], offsets, strict=True)]
     for column, (kind, rows) in enumerate(cubics.items()):
         expressions = []
         for pair, coefficients in zip(SYSTEM4_ARGUMENTS, rows, strict=True):
@@ -249,9 +252,21 @@ def system4_cubic():
             if not arguments:
                 expressions.append('0')
             else:
-                a, b, c, d = rounded_coefficients(coefficients)
-                count = len(arguments)
-                expressions.append(additive_cubic_source(arguments, [a]*count + [b]*count + [c]*count + [d]))
+                a, b, c, d = coefficients
+                degree3, degree2, degree1 = [], [], []
+                constant = d
+                # Substitute X = (new_X - offset) / amplitude into each input.
+                # Then multiply the derivative by amplitude. Factors keep their units.
+                for argument in arguments:
+                    state = argument.startswith('X')
+                    scale = amplitude if state else 1
+                    shift = -offsets[int(argument[1:]) - 1] / scale if state else 0
+                    degree3.append(amplitude * a / scale**3)
+                    degree2.append(amplitude * (3*a*shift + b) / scale**2)
+                    degree1.append(amplitude * (3*a*shift**2 + 2*b*shift + c) / scale)
+                    constant += ((a*shift + b)*shift + c)*shift
+                values = degree3 + degree2 + degree1 + [amplitude * constant]
+                expressions.append(additive_cubic_source(arguments, rounded_coefficients(values)))
         config[kind] = expressions
     config['factors'] = [
         polynomial('t', *values) for values in [
@@ -262,3 +277,12 @@ def system4_cubic():
         ]
     ]
     return config
+
+
+PROFILE_AMPLITUDE = .25
+PROFILE_OFFSETS = [.38, .48, .32, .44, .10, .32, .23, .31, .37, .40, .19, .35, .16]
+
+
+def system4_profile(shifts):
+    offsets = [offset + shift for offset, shift in zip(PROFILE_OFFSETS, shifts, strict=True)]
+    return system4_cubic(PROFILE_AMPLITUDE, offsets)

@@ -13,7 +13,7 @@ from scipy.integrate import solve_ivp
 from .defaults import (
     STATE_NAMES, FACTOR_NAMES, RADAR_LIMITS, SYSTEM4_NAMES, SYSTEM4_FACTORS,
     SYSTEM4_RADAR_LIMITS, SYSTEM4_PROFILES, SYSTEM4_ARGUMENTS, additive_cubic_source, polynomial,
-    presets, rounded_coefficients, system4, system4_cubic,
+    presets, rounded_coefficients, system4, system4_cubic, system4_profile, table_case,
 )
 from .expressions import Expression, ModelError
 from .notation import (
@@ -273,6 +273,58 @@ def simulate(config: SimulationConfig, *, step_divisor: int = 100):
                         "elapsed_ms": (time.perf_counter() - started) * 1000,
                         "scipy_success": bool(solution.success)},
     }
+
+
+def profile_spread(result):
+    profiles = np.array([q['values'] for q in result['quarters']])[:, result['profile_indices']]
+    unit = profiles / np.linalg.norm(profiles, axis=1, keepdims=True)
+    return float(np.linalg.norm(unit[:, None] - unit, axis=2).max())
+
+
+def random_exceedance(config):
+    """Generate a computed exceedance on the X5 axis against the current limits."""
+    limit = config.radar_limits[4]
+    baseline = system4_profile([0] * 13) if config.is_system4 else table_case()
+    for _ in range(5):
+        target = round(limit + max(.12, limit * .12) * random.uniform(1, 1.4), 3)
+        if target > 1e6:
+            break
+        if config.is_system4:
+            shifts = [round(random.uniform(-.012, .012), 3) for _ in baseline['initial']]
+            shifts[4] = target - baseline['initial'][4]
+            candidate = system4_profile(shifts)
+        else:
+            candidate = table_case()
+            candidate['initial'] = [round(x * random.uniform(.97, 1.03), 4) for x in candidate['initial']]
+            candidate['initial'][4] = target
+        candidate.update(name='Случайный пример с превышением', radar_limits=config.radar_limits)
+        checked = SimulationConfig(**candidate)
+        try:
+            result = simulate(checked)
+        except ModelError:
+            continue
+        if (min(map(min, result['y'])) > 0 and profile_spread(result) < .30
+                and all(q['values'][4] >= limit + .10 for q in result['quarters'])):
+            return checked.model_dump(exclude_none=True)
+    raise ModelError('При заданных пределах не удалось подобрать пример с превышением и близкими профилями.')
+
+
+def random_similar_profiles(config):
+    for _ in range(5):
+        if config.is_system4:
+            candidate = system4_profile([round(random.uniform(-.02, .02), 3) for _ in config.initial])
+        else:
+            candidate = table_case()
+            candidate['initial'] = [round(x * random.uniform(.97, 1.03), 4) for x in candidate['initial']]
+        candidate.update(name='Случайный пример с похожими лепестками', radar_limits=config.radar_limits)
+        checked = SimulationConfig(**candidate)
+        try:
+            result = simulate(checked)
+        except ModelError:
+            continue
+        if min(map(min, result['y'])) > 0 and profile_spread(result) < .23:
+            return checked.model_dump(exclude_none=True)
+    raise ModelError('Не удалось подобрать пример с похожими лепестками. Нажмите кнопку ещё раз.')
 
 
 def random_scenario(use_system4=False, cubic=False):

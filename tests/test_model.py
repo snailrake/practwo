@@ -7,9 +7,9 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from backend.app import app
-from backend.defaults import BASE, presets
+from backend.defaults import BASE, presets, system4_cubic, table_case
 from backend.expressions import Expression, ModelError
-from backend.model import Dynamics, SimulationConfig, simulate
+from backend.model import Dynamics, SimulationConfig, profile_spread, random_exceedance, random_similar_profiles, simulate
 from backend.verification import verify
 
 
@@ -24,6 +24,37 @@ def test_all_presets_finish_and_quarter_times_are_exact(preset):
     for q in result["quarters"]:
         assert np.allclose(q["values"], result["y"][result["t"].index(q["t"])])
         assert np.allclose(q["normalized"], np.array(q["values"])/result["radar_scales"])
+
+
+@pytest.mark.parametrize("preset", [system4_cubic, table_case])
+def test_random_exceedance_preserves_current_limits_in_all_quarters(preset, monkeypatch):
+    monkeypatch.setattr("backend.model.random.uniform", lambda low, high: (low + high) / 2)
+    config = SimulationConfig(**preset())
+    limits = config.radar_limits.copy()
+    limits[4] = .28
+    config = config.model_copy(update={"radar_limits": limits})
+    generated = SimulationConfig(**random_exceedance(config))
+    result = simulate(generated)
+    assert generated.radar_limits == limits
+    assert generated.scales == config.scales
+    assert all(q["values"][4] > limits[4] + .10 for q in result["quarters"])
+    assert profile_spread(result) < .30
+
+
+@pytest.mark.parametrize("preset", [system4_cubic, table_case])
+def test_random_similar_profiles_change_inputs_and_preserve_limits(preset, monkeypatch):
+    config = SimulationConfig(**preset())
+    fraction = .3
+    monkeypatch.setattr("backend.model.random.uniform", lambda low, high: low + (high-low) * fraction)
+    first = SimulationConfig(**random_similar_profiles(config))
+    fraction = .7
+    second = SimulationConfig(**random_similar_profiles(first))
+    assert first.initial != second.initial
+    assert first.radar_limits == second.radar_limits == config.radar_limits
+    for candidate in (first, second):
+        result = simulate(candidate)
+        assert profile_spread(result) < .23
+        assert np.all(np.array(result["y"]) > 0)
 
 
 def test_table_case_starts_with_time_profiles_and_original_table():
