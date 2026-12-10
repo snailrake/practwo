@@ -299,7 +299,7 @@ const resultStatus = {
 
 function ResultPlot({ result, status, index, title }: { result: Result; status: ResultStatus; index: number; title: string }) {
   const values = useMemo(() => result.y.map(row => row[index]), [result, index]);
-  const bounds = usePlotBounds(String(result.config.t_end), values);
+  const bounds = usePlotBounds(String(result.t.at(-1)), values);
   const option = lineOption(result, index);
   return <div className="editor-result-plot" data-current={status === 'current'}>
     <div className="plot-heading"><h3>Результат по времени</h3><p>{title}</p></div>

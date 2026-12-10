@@ -113,7 +113,7 @@ export function OverviewChart({ r, cursor, comparison, activeIndex, status, side
   const focused = solo?.index ?? activeIndex;
   const lastValues = (solo?.reference && comparison ? comparison : r).y.at(-1)!;
   const caption = focused === null ? 'Все 11 характеристик' : chartSymbol('X', focused) + ' · ' + r.state_names[focused];
-  const value = focused === null ? 'Общий результат' : chartSymbol('X', focused) + '(' + fmt(r.config.t_end) + ') = ' + fmt(lastValues[focused], 5);
+  const value = focused === null ? 'Общий результат' : chartSymbol('X', focused) + '(' + fmt(r.t.at(-1)!) + ') = ' + fmt(lastValues[focused], 5);
   const state = messages[status] || value;
 
   return <>

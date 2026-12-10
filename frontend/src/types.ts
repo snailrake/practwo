@@ -20,6 +20,7 @@ export type Result = {
   config: Config; fingerprint: string; t: number[]; y: number[][];
   factors: number[][]; plus: number[][]; minus: number[][]; derivatives: number[][];
   radar_scales: number[];
+  stop_reason?: 'large_state' | 'near_zero' | null;
   quarters: { t: number; values: number[]; normalized: number[] }[];
   state_names: string[]; factor_names: string[]; equations_tex: string[]; factors_tex: string[];
   profile_indices: number[];

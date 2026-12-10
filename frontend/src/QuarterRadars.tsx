@@ -41,7 +41,7 @@ function pointTooltip(point: Point) {
   return box;
 }
 
-function radialScale(maximum: number, { radius, centerY, sideRuler, height }: PlotLayout): CustomSeriesOption {
+function radialScale(minimum: number, maximum: number, { radius, centerY, sideRuler, height }: PlotLayout): CustomSeriesOption {
   const stroke = '#81918d';
   return {
     id: 'radial-scale', type: 'custom', coordinateSystem: 'none', z: 1, silent: true, data: [0],
@@ -64,7 +64,7 @@ function radialScale(maximum: number, { radius, centerY, sideRuler, height }: Pl
           line(centerX - 2.5, ringTop, centerX + 2.5, ringTop),
           line(x, y, sideRuler ? x - 4 : x, sideRuler ? y : y - 4),
           { type: 'text' as const, style: {
-            text: radarLabel(maximum * fraction), x: sideRuler ? x + 7 : x, y: sideRuler ? y : y + 5,
+            text: radarLabel(minimum + (maximum - minimum) * fraction), x: sideRuler ? x + 7 : x, y: sideRuler ? y : y + 5,
             align: sideRuler ? 'left' as const : 'center' as const,
             verticalAlign: sideRuler ? 'middle' as const : 'top' as const,
             font: '12px Consolas, monospace', fill: '#394845',
@@ -79,13 +79,13 @@ function radialScale(maximum: number, { radius, centerY, sideRuler, height }: Pl
   };
 }
 
-function radarAnnotations(points: Point[], maximum: number, { radius, centerY }: PlotLayout): CustomSeriesOption {
+function radarAnnotations(points: Point[], minimum: number, maximum: number, { radius, centerY }: PlotLayout): CustomSeriesOption {
   // ECharts addresses a whole polygon. Give each vertex its own tooltip target.
   const vertices = points.map(({ value, limit }, axis) => {
     const angle = Math.PI / 2 + 2 * Math.PI * axis / points.length;
     return [value, limit].map(number => ({
-      x: Math.cos(angle) * (number / maximum),
-      y: -Math.sin(angle) * (number / maximum),
+      x: Math.cos(angle) * ((number - minimum) / (maximum - minimum)),
+      y: -Math.sin(angle) * ((number - minimum) / (maximum - minimum)),
     }));
   });
   return {
@@ -120,7 +120,7 @@ export function QuarterRadars({ r, limits }: { r: Result; limits: number[] }) {
   const negative = values.some(row => row.some(value => value < 0));
   const valid = quarters.length === 4 && !!indices.length && quarters.every(q => Number.isFinite(q.t)) &&
     values.every(row => row.every(Number.isFinite)) && limitsForAxes.every(limit => Number.isFinite(limit) && limit > 0);
-  const canDraw = valid && !negative;
+  const canDraw = valid && (!negative || Boolean(r.stop_reason));
   useLayoutEffect(() => {
     const cell = grid.current?.firstElementChild;
     if (!cell) return;
@@ -130,7 +130,7 @@ export function QuarterRadars({ r, limits }: { r: Result; limits: number[] }) {
     return () => observer.disconnect();
   }, [canDraw]);
 
-  if (negative) {
+  if (negative && !r.stop_reason) {
     return <p className="warning" role="status">Лепестковые диаграммы не строятся для отрицательных характеристик. Исходные значения доступны в таблице и временных графиках.</p>;
   }
   if (!valid) {
@@ -141,9 +141,11 @@ export function QuarterRadars({ r, limits }: { r: Result; limits: number[] }) {
   // Leave room for both lines of the top axis label, including in PNG exports.
   const layout = { radius, sideRuler, centerY: radius + 40, height: 2 * radius + (sideRuler ? 64 : 88) };
   const maximum = scaleMaximum(Math.max(minimumScale, ...limitsForAxes, ...values.flat()));
+  const minimum = negative ? -scaleMaximum(-Math.min(...values.flat())) : 0;
+  const snapshotLabel = r.stop_reason ? 'Срез' : 'Четверть';
   const indicators = indices.map((index, i) => ({
     name: '{variable|' + chartSymbol('X', index) + '}\n{limit|' + radarLabel(limitsForAxes[i], 5) + '}',
-    min: 0, max: maximum,
+    min: minimum, max: maximum,
   }));
 
   return <>
@@ -151,7 +153,7 @@ export function QuarterRadars({ r, limits }: { r: Result; limits: number[] }) {
       <div className="radar-legend" role="group" aria-label="Обозначения лепестковых диаграмм">
         <span>Расчётные значения</span><span>Предельные значения</span>
       </div>
-      <span className="radar-scale">Общая шкала 0–{radarLabel(maximum)} отн. ед.</span>
+      <span className="radar-scale">Общая шкала {minimum ? radarLabel(minimum) + '…' : '0–'}{radarLabel(maximum)} отн. ед.</span>
     </div>
     <div className="radar-grid" ref={grid}>{quarters.map((q, i) => {
       const moment = (r.source_equations ? 't' : 'τ') + ' = ' + fmt(q.t, 3);
@@ -160,8 +162,8 @@ export function QuarterRadars({ r, limits }: { r: Result; limits: number[] }) {
       }));
       const outside = points.filter(point => point.value > point.limit);
       return <div className="radar-cell" data-plot-radius={radius} data-plot-center-y={layout.centerY} key={q.t}>
-        <h3>Четверть {i + 1} <span>{moment}</span></h3>
-        <Chart animate={false} height={layout.height} label={'Лепестковая диаграмма четверти ' + (i + 1)} option={{
+        <h3>{snapshotLabel} {i + 1} <span>{moment}</span></h3>
+        <Chart animate={false} height={layout.height} label={(r.stop_reason ? 'Лепестковая диаграмма среза ' : 'Лепестковая диаграмма четверти ') + (i + 1)} option={{
           tooltip: { trigger: 'item', confine: true, transitionDuration: 0, borderColor: '#9baaa7',
             textStyle: { color: '#1f2927' },
             formatter: ({ dataIndex }: { dataIndex: number }) => points[dataIndex] ? pointTooltip(points[dataIndex]) : '' },
@@ -174,7 +176,7 @@ export function QuarterRadars({ r, limits }: { r: Result; limits: number[] }) {
             axisLine: { lineStyle: { color: '#e0e5e4' } },
           },
           series: [
-            radialScale(maximum, layout),
+            radialScale(minimum, maximum, layout),
             { id: 'values', type: 'radar', z: 2, silent: true, symbol: 'circle', symbolSize: 4.5,
               itemStyle: { color: resultColor }, lineStyle: { color: resultColor, width: 2.2 },
               areaStyle: { color: resultColor, opacity: .08 },
@@ -182,7 +184,7 @@ export function QuarterRadars({ r, limits }: { r: Result; limits: number[] }) {
             { id: 'limits', type: 'radar', z: 3, silent: true, symbol: 'emptyCircle', symbolSize: 4.5,
               itemStyle: { color: limitColor }, lineStyle: { color: limitColor, width: 1.6 },
               data: [{ name: 'Предельные значения', value: limitsForAxes }] },
-            radarAnnotations(points, maximum, layout),
+            radarAnnotations(points, minimum, maximum, layout),
           ],
         }} />
         {!!outside.length && <p className="radar-overflow">Выше заданного предела · {outside.map(point => point.symbol).join(', ')}</p>}

@@ -5,6 +5,7 @@ import numpy as np
 from scipy.linalg import expm
 
 from .defaults import BASE
+from .expressions import ModelError
 from .model import SimulationConfig, simulate
 
 
@@ -15,9 +16,13 @@ def verify(config: SimulationConfig):
         "rtol": min(1e-11, config.rtol / 10),
         "atol": min(1e-13, config.atol / 10), "method": "DOP853"})
     precise = simulate(reference, step_divisor=1000)
+    if precise["stop_reason"]:
+        raise ModelError("Для проверки полного интервала уменьшите амплитуду внешних факторов.")
     checks = []
     for method in ["DOP853", "RK45", "Radau"]:
         result = simulate(config.model_copy(update={"method": method}))
+        if result["stop_reason"]:
+            raise ModelError("Для проверки полного интервала уменьшите амплитуду внешних факторов.")
         difference = np.abs(np.array(result["y"]) - precise["y"])
         error = float(np.max(difference / (1 + np.abs(precise["y"]))))
         checks.append({"name": f"{method} против уточнённого DOP853", "error": error,

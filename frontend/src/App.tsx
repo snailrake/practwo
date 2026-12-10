@@ -73,7 +73,7 @@ export function App() {
   latestConfig.current = config;
   const isSystem4 = config?.initial.length === 13;
   const dirty = !!result && configKey(config) !== configKey(result.config);
-  const comparison = reference && result && reference.y[0].length === result.y[0].length &&
+  const comparison = reference && result && !reference.stop_reason && !result.stop_reason && reference.y[0].length === result.y[0].length &&
     reference.config.t_end === result.config.t_end ? reference : null;
 
   useEffect(() => { if (result) setFrame(result.t.length - 1); }, [result]);
@@ -339,12 +339,18 @@ export function App() {
             <button type="button" aria-pressed={isSystem4} onClick={() => { if (!isSystem4) applyScenario(presetData.system4_cubic); }}>Кубические зависимости</button>
             <button type="button" aria-pressed={!isSystem4} onClick={() => { if (isSystem4) applyScenario(presetData.table_case); }}>Частный случай</button>
           </div>
-          {result && <span>{timeSymbol} = 0…{fmt(result.config.t_end, 3)}</span>}
+          {result && <span>{timeSymbol} = 0…{fmt(result.t.at(-1)!, 5)}</span>}
         </div>}
         {error && <div className="message error" role="alert"><span>{error}</span><button onClick={retry}>Повторить расчёт</button></div>}
+        {result?.stop_reason && <p className="message" role="status">
+          Расчёт остановлен при {timeSymbol} = {fmt(result.t.at(-1)!, 5)} из запрошенных {fmt(result.config.t_end, 5)}.
+          {' '}{result.stop_reason === 'large_state' ? 'Характеристика достигла границы расчёта.' : 'Характеристика подошла к нулю в области дробных степеней и знаменателей.'}
+          {' '}На графиках показан рассчитанный отрезок.
+        </p>}
         {!result && !error && <p role="status">Пересчитываем сценарий…</p>}
         {(dirty || draftPending) && result && !formulaView && <p className="message" role="status">{draftPending ? 'Допишите коэффициент.' : error ? 'Исправьте параметры.' : 'Обновляем результаты автоматически.'} Пока показан последний корректный расчёт.</p>}
-        {result?.warnings.filter(w => w.startsWith('Есть отрицательные') || /^X\d+ выходит/.test(w)).map(w => <p className="message error" key={w}>{w}</p>)}
+        {result?.warnings.filter(w => w.startsWith('Есть отрицательные') || /^X\d+ выходит/.test(w))
+          .map(w => <p className={w.startsWith('Есть отрицательные') && !result.stop_reason ? 'message error' : 'message'} key={w}>{w}</p>)}
         {reference && result && !comparison && <p className="message">Для сравнения нужны одинаковая система и одинаковый интервал времени.</p>}
         {result && <>
           {tab === 0 && <>
@@ -368,7 +374,7 @@ export function App() {
                 </div>
                 <div className="profile-time-actions">
                   <div className="quarter-controls" role="group" aria-label="Четверти интервала">
-                    <span aria-hidden="true">Четверти</span>
+                    <span aria-hidden="true">{result.stop_reason ? 'Срезы' : 'Четверти'}</span>
                     {snapshots.map(q => <button key={q.t} type="button" aria-pressed={cursor === q.t} onClick={() => moveTo(q.t)}>{fmt(q.t, 3)}</button>)}
                   </div>
                   <button type="button" className="profile-values-toggle" aria-expanded={showProfileValues} aria-controls="profile-values"
@@ -437,7 +443,7 @@ export function App() {
           </>}
           {tab === 0 && <details className="plain-details verification-details"><summary>Проверка расчёта</summary>
             <section><h2>Проверка численного решения</h2><p>Сопоставление DOP853, RK45 и Radau с уточнённым решением; два независимых аналитических эталона. Проверяется численный алгоритм, не достоверность прогноза реальной аварии.</p>
-              <button className="primary" disabled={checking || busy || dirty || draftPending} onClick={() => void check()}>{checking ? 'Проверка…' : 'Проверить расчёт'}</button>
+              <button className="primary" disabled={checking || busy || dirty || draftPending || Boolean(result.stop_reason)} onClick={() => void check()}>{checking ? 'Проверка…' : 'Проверить расчёт'}</button>
               {verification && <div className="verification-result">
                 <h3>{verification.passed ? 'Все численные критерии выполнены' : 'Есть численные расхождения'}</h3>
                 <div className="table-scroll"><table><thead><tr><th>Проверка</th><th>Ошибка</th><th>Порог</th><th>Результат</th></tr></thead><tbody>{verification.checks.map(c => <tr key={c.name}><td>{c.name}</td><td>{c.error.toExponential(3)}</td><td>{c.limit.toExponential(0)}</td><td>{c.passed ? 'Пройдена' : 'Не пройдена'}</td></tr>)}</tbody></table></div>

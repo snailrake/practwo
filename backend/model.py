@@ -202,20 +202,58 @@ def simulate(config: SimulationConfig, *, step_divisor: int = 100):
     # Include exact quarter endpoints independently of requested plot resolution.
     quarters = np.arange(1, 5) * config.t_end / 4
     times = np.unique(np.concatenate([np.linspace(0, config.t_end, config.samples), quarters]))
+    # Very large cubic inputs can cause finite-time divergence. Capture a
+    # genuinely integrated prefix before the solver encounters it.
+    extreme = any(
+        max(map(abs, polynomial_coefficients(factor, "t") or [0])) >= 100
+        for factor in dynamics.factors
+    )
+    max_step = config.t_end / max(step_divisor, (1000 if config.is_system4 else 4000) if extreme else 0)
+    stop_reason = None
+    events = []
+    if extreme:
+        stop_level = max(5., 2 * max(config.initial))
+
+        def stop_large_state(t, y):
+            return stop_level - np.max(np.abs(y))
+
+        stop_large_state.terminal = True
+        stop_large_state.direction = -1
+        events.append(stop_large_state)
+        if not config.is_system4 and min(config.initial) > 0:
+            # Stop before approaching the boundary of fractional powers or
+            # denominators in the original analytical expressions.
+            margin = min(.03, .5 * min(config.initial))
+
+            def stop_near_zero(t, y):
+                return np.min(y) - margin
+
+            stop_near_zero.terminal = True
+            stop_near_zero.direction = -1
+            events.append(stop_near_zero)
     try:
         solution = solve_ivp(
             dynamics.rhs, (0, config.t_end), config.initial,
             method=config.method, t_eval=times,
             rtol=config.rtol, atol=config.atol,
-            max_step=config.t_end / step_divisor,
+            max_step=max_step,
+            events=events or None, dense_output=extreme,
         )
     except (ValueError, FloatingPointError, OverflowError) as exc:
         if isinstance(exc, ModelError):
             raise
         raise ModelError(f"Численный метод не завершил расчёт: {exc}") from exc
-    if not solution.success or solution.y.shape[1] != len(times):
+    if solution.status == 1:
+        event_index = next(i for i, values in enumerate(solution.t_events) if len(values))
+        end = float(solution.t_events[event_index][0])
+        stop_reason = "large_state" if event_index == 0 else "near_zero"
+        quarters = np.arange(1, 5) * (end / 4)
+        times = np.unique(np.concatenate([np.linspace(0, end, config.samples), quarters]))
+        y = solution.sol(times).T
+    elif not solution.success or solution.y.shape[1] != len(times):
         raise ModelError(f"Решатель не достиг конца интервала: {solution.message}")
-    y = solution.y.T
+    else:
+        y = solution.y.T
     if not np.all(np.isfinite(y)):
         raise ModelError("Решение содержит нечисловые значения")
     components = [dynamics.components(t, v) for t, v in zip(times, y)]
@@ -256,6 +294,7 @@ def simulate(config: SimulationConfig, *, step_divisor: int = 100):
         "factors": factors.tolist(), "plus": plus.tolist(), "minus": minus.tolist(),
         "derivatives": ((plus - minus) / np.array(config.scales)).tolist(),
         "radar_scales": scales.tolist(), "quarters": snapshots,
+        "stop_reason": stop_reason,
         "state_names": SYSTEM4_NAMES if config.is_system4 else STATE_NAMES,
         "factor_names": SYSTEM4_FACTORS if config.is_system4 else FACTOR_NAMES,
         "profile_indices": SYSTEM4_PROFILES if config.is_system4 else list(range(11)),
@@ -269,7 +308,7 @@ def simulate(config: SimulationConfig, *, step_divisor: int = 100):
         "warnings": warnings,
         "diagnostics": {"method": config.method, "rtol": config.rtol, "atol": config.atol,
                         "nfev": int(solution.nfev), "njev": int(solution.njev),
-                        "samples": len(times), "max_step": config.t_end / step_divisor,
+                        "samples": len(times), "max_step": max_step,
                         "elapsed_ms": (time.perf_counter() - started) * 1000,
                         "scipy_success": bool(solution.success)},
     }

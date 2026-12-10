@@ -10,6 +10,7 @@ from backend.app import app
 from backend.defaults import BASE, presets, system4_cubic, table_case
 from backend.expressions import Expression, ModelError
 from backend.model import Dynamics, SimulationConfig, profile_spread, random_exceedance, random_similar_profiles, simulate
+from backend.notation import polynomial_coefficients
 from backend.verification import verify
 
 
@@ -55,6 +56,27 @@ def test_random_similar_profiles_change_inputs_and_preserve_limits(preset, monke
         result = simulate(candidate)
         assert profile_spread(result) < .23
         assert np.all(np.array(result["y"]) > 0)
+
+
+@pytest.mark.parametrize("preset", [system4_cubic, table_case])
+@pytest.mark.parametrize("all_factors", [False, True])
+def test_large_factor_coefficients_keep_the_solved_prefix(preset, all_factors):
+    data = preset()
+    for i, source in enumerate(data["factors"] if all_factors else data["factors"][:1]):
+        _, b, c, d = polynomial_coefficients(Expression(source, {"t"}), "t")
+        data["factors"][i] = f"1000*t**3+({b})*t**2+({c})*t+({d})"
+    result = simulate(SimulationConfig(**data))
+    end = result["t"][-1]
+    assert result["stop_reason"] in {"large_state", "near_zero"}
+    assert 0 < end < result["config"]["t_end"] == 1
+    assert result["config"]["factors"] == data["factors"]
+    assert result["radar_scales"] == data["radar_limits"]
+    assert np.all(np.isfinite(result["y"]))
+    assert np.allclose([q["t"] for q in result["quarters"]], np.arange(1, 5) * end / 4)
+    for q in result["quarters"]:
+        assert q["values"] == result["y"][result["t"].index(q["t"])]
+    exceeds = any(result["y"][-1][i] > result["radar_scales"][i] for i in result["profile_indices"])
+    assert exceeds == (preset is system4_cubic or not all_factors)
 
 
 def test_table_case_starts_with_time_profiles_and_original_table():

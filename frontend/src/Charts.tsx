@@ -87,7 +87,7 @@ export function lineOption(r: Result, index: number, cursor?: number, comparison
     grid: { left: 14, right: 24, top: 32, bottom: 28, containLabel: true },
     tooltip: { trigger: 'axis', confine: true, valueFormatter: (v: unknown) => fmt(Number(v), 7) },
     xAxis: {
-      type: 'value', min: 0, max: r.config.t_end, name: 'Модельное время ' + (r.source_equations ? 't' : 'τ'),
+      type: 'value', min: 0, max: r.t.at(-1), name: 'Модельное время ' + (r.source_equations ? 't' : 'τ'),
       nameLocation: 'middle', nameGap: 25,
       axisLine: { lineStyle: { color: '#999' } }, splitLine: { show: false },
       axisLabel: { formatter: (v: number) => fmt(v, 3), hideOverlap: true },
@@ -174,7 +174,7 @@ export function AllProfiles({ r, cursor, comparison, compact = false, activeInde
   const labelValues = solo?.reference && comparison ? comparison.y.at(-1)! : end;
   // Emphasize deviations large enough to see on the shared vertical scale.
   const curved = indices.map(index => r.y.some((row, frame) => {
-    const chord = start[index] + (end[index] - start[index]) * r.t[frame] / r.config.t_end;
+    const chord = start[index] + (end[index] - start[index]) * r.t[frame] / r.t.at(-1)!;
     return Math.abs(row[index] - chord) > .03 * span;
   }));
   const firstVisible = indices.find(index => profileVisible(index, hidden, activeIndex, solo));
